@@ -1,0 +1,106 @@
+table Dim_date
+	lineageTag: d07f12d5-b730-4a16-8c0a-296d66f46e95
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 9d849da2-9dd2-42d0-84fd-979e32ce0e8f
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column full_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e8240e0a-0172-4487-9150-63f362be83a5
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column day_num
+		dataType: int64
+		formatString: 0
+		lineageTag: acfbaf1f-2d35-436a-93ba-21f1d3972465
+		summarizeBy: sum
+		sourceColumn: day_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_num
+		dataType: int64
+		formatString: 0
+		lineageTag: b488744f-5507-4408-b344-8e54005c9512
+		summarizeBy: sum
+		sourceColumn: month_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_name
+		dataType: string
+		lineageTag: 46d8ff3d-5f94-453f-b4c4-be24b79b83c2
+		summarizeBy: none
+		sourceColumn: month_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_num
+		dataType: int64
+		formatString: 0
+		lineageTag: 5b483968-cd39-4a93-9f21-96de9c1db9f9
+		summarizeBy: sum
+		sourceColumn: year_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column quarter_num
+		dataType: int64
+		formatString: 0
+		lineageTag: eb19b871-eb90-45aa-848b-274ade860620
+		summarizeBy: sum
+		sourceColumn: quarter_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column year_month
+		dataType: string
+		lineageTag: 8e44ef1e-ebea-438e-910a-bfd69f97085f
+		summarizeBy: none
+		sourceColumn: year_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column week_day
+		dataType: string
+		lineageTag: 88422506-5b11-4e4a-b9bd-20dab4a985cb
+		summarizeBy: none
+		sourceColumn: week_day
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_weekend
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: dafdf0d2-b557-417a-af6b-54943a641474
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_date.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"date_key", "full_date", "day_num", "month_num", "year_num", "quarter_num"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"date_key", Int64.Type}, {"full_date", type date}, {"day_num", Int64.Type}, {"month_num", Int64.Type}, {"month_name", type text}, {"year_num", Int64.Type}, {"quarter_num", Int64.Type}, {"year_month", type text}, {"week_day", type text}}, "en-US"),
+				    Logical = Table.TransformColumns(Typed, {{"is_weekend", each if _ = null or _ = "" then null else _ = "1", type logical}})
+				in
+				    Logical
+
+	annotation PBI_ResultType = Table
+

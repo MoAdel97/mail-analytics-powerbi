@@ -1,0 +1,7 @@
+flags_key,source,value_source,loans_source,pricing_rule,mail_status,case_type_known
+1,List vendor 1,AVM,Lien data,Standard,Mailed,Yes
+2,List vendor 1,Assessor,Lien data,Standard,Mailed,Yes
+3,List vendor 2,AVM,None,Standard,Mailed,Yes
+4,List vendor 2,AVM,Lien data,Rounded,Mailed,Yes
+5,County records,Assessor,None,Standard,Mailed,No
+6,County records,AVM,Lien data,Rounded,Mailed,Yes

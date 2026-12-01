@@ -1,0 +1,161 @@
+table Dim_drop
+	lineageTag: d3522157-efd5-4ec5-93b1-dad7ca4f3055
+
+	column drop_key
+		dataType: int64
+		formatString: 0
+		lineageTag: a58c55c4-6c40-4162-b85d-314bbe022d97
+		summarizeBy: none
+		sourceColumn: drop_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column drop_id
+		dataType: string
+		lineageTag: 44851e6a-7c4f-4105-82bf-38ef22ce56a8
+		summarizeBy: none
+		sourceColumn: drop_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column stream
+		dataType: string
+		lineageTag: d2b4b3ec-356b-46fe-8e72-3e6b1b117fb3
+		summarizeBy: none
+		sourceColumn: stream
+
+		annotation SummarizationSetBy = Automatic
+
+	column approval_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 55f9dfeb-389d-4ba8-baec-7c33860ee20d
+		summarizeBy: none
+		sourceColumn: approval_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column inhome_50
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: ceaab1cc-6ba6-482f-9b4b-9a03430ea848
+		summarizeBy: none
+		sourceColumn: inhome_50
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column first_scan
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 175c5f53-572d-4575-8873-da52fa6a0ac4
+		summarizeBy: none
+		sourceColumn: first_scan
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column piece_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 7887a90e-4946-4d55-b2c5-8469caf52bdd
+		summarizeBy: sum
+		sourceColumn: piece_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivered
+		dataType: int64
+		formatString: 0
+		lineageTag: 36e5256d-853d-442d-857e-79d5b2c7fdec
+		summarizeBy: sum
+		sourceColumn: delivered
+
+		annotation SummarizationSetBy = Automatic
+
+	column tracking_job
+		dataType: string
+		lineageTag: 4b4dc1ce-6196-41b7-a031-1147a19193b1
+		summarizeBy: none
+		sourceColumn: tracking_job
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_confidence
+		dataType: string
+		lineageTag: 0bb3e07f-541a-4861-a90c-5468d7a1a081
+		summarizeBy: none
+		sourceColumn: date_confidence
+
+		annotation SummarizationSetBy = Automatic
+
+	column days_since_inhome
+		dataType: int64
+		formatString: 0
+		lineageTag: 09dada4f-fb4a-47b0-8703-3a697c7fe298
+		summarizeBy: none
+		sourceColumn: days_since_inhome
+
+		annotation SummarizationSetBy = Automatic
+
+	column maturity
+		dataType: string
+		lineageTag: b17f6e5d-c529-4c15-80b8-cde67cceccd5
+		summarizeBy: none
+		sourceColumn: maturity
+
+		annotation SummarizationSetBy = Automatic
+
+	column expected_response_pct
+		dataType: double
+		formatString: 0.000
+		lineageTag: dbc8f1c9-5ab1-42e9-a094-e6f16b0a7533
+		summarizeBy: sum
+		sourceColumn: expected_response_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	column inhome_month = IF ( ISBLANK ( 'Dim_drop'[inhome_50] ), "No in-home date", FORMAT ( 'Dim_drop'[inhome_50], "yyyy-MM" ) )
+		dataType: string
+		lineageTag: a9321e34-1c27-5c33-80b8-97ca1edafe25
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column inhome_quarter = IF ( ISBLANK ( 'Dim_drop'[inhome_50] ), "No in-home date", YEAR ( 'Dim_drop'[inhome_50] ) & " Q" & ROUNDUP ( MONTH ( 'Dim_drop'[inhome_50] ) / 3, 0 ) )
+		dataType: string
+		lineageTag: 74d12675-0d2c-52e1-aceb-98cc63427253
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Short axis label: month name, with a two-digit year on January and on the first month (narrow no-break space keeps it on one line). Invisible zero-width spaces (one per year since 2000) keep same-named months in different years distinct.
+	column 'In-home Month Label' =
+			VAR _d = 'Dim_drop'[inhome_50]
+			VAR _first = MIN ( 'Dim_drop'[inhome_50] )
+			RETURN IF ( ISBLANK ( _d ), "No in-home date",
+			    FORMAT ( _d, "mmm" )
+			    & IF ( MONTH ( _d ) = 1 || FORMAT ( _d, "yyyyMM" ) = FORMAT ( _first, "yyyyMM" ), UNICHAR ( 8239 ) & FORMAT ( _d, "yy" ), "" )
+			    & REPT ( UNICHAR ( 8203 ), YEAR ( _d ) - 2000 ) )
+		dataType: string
+		lineageTag: 5b756b7f-5afe-4948-b210-0ad254d5cd2a
+		summarizeBy: none
+		sortByColumn: inhome_month
+
+	partition Dim_drop = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_drop.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"drop_key", "approval_date", "inhome_50", "first_scan", "piece_count", "delivered", "days_since_inhome", "expected_response_pct"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"drop_key", Int64.Type}, {"drop_id", type text}, {"stream", type text}, {"approval_date", type date}, {"inhome_50", type date}, {"first_scan", type date}, {"piece_count", Int64.Type}, {"delivered", Int64.Type}, {"tracking_job", type text}, {"date_confidence", type text}, {"days_since_inhome", Int64.Type}, {"maturity", type text}, {"expected_response_pct", type number}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

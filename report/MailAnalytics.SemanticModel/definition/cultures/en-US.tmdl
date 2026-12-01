@@ -1,0 +1,581 @@
+cultureInfo en-US
+
+	linguisticMetadata =
+			{
+			  "Version": "2.0.0",
+			  "Language": "en-US",
+			  "Entities": {
+			    "dim_drop.maturity": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "maturity"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dim_drop.drop_id": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "drop_id"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Drop": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dim_drop.inhome_50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "inhome_50"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dim_drop.days_since_inhome": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "days_since_inhome"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.responses": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Responses"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.expected_responses": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Expected Responses"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Expected": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.response_gap": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Response Gap"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.shortfall_probability": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Shortfall Probability"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.delivery_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Delivery Rate"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Delivered": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.data_check": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Data Check"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.mobile_traced_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Mobile Traced Rate"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.no_mobile_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "No Mobile Rate"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.adjusted_response_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Adjusted Response Rate"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.rate_range_95": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Rate Range (95%)"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.mobile_coverage": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Mobile Coverage"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dim_case_type.case_type_label": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_case_type",
+			          "ConceptualProperty": "case_type_label"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Case type": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.data_stamp": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Data Stamp"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_letters": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Letters"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_properties": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Properties"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_replies": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Replies"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Rate"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_days": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Days"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.tile_offer": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Tile Offer"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_case_type": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel Case Type"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_phones": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel Phones"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_state": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel State"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_offer_formula": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel Offer Formula"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_offer_size": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel Offer Size"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.panel_property_type": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Panel Property Type"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dax_measures.legend": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Legend"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "dim_drop.inhome_month_label": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "In-home Month Label"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "In-home month": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dim_drop.inhome_quarter": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_drop",
+			          "ConceptualProperty": "inhome_quarter"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "In-home quarter": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.letters_settled": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Letters Settled"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Settled (60+ days)": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.letters_still_in_market": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Letters Still in Market"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Still in market": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.peak_month_letters": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Peak Month Letters"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Peak month": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.drop_inhome": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Drop In-home"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "In-home": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.drop_days": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Drop Days"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Days": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.letters": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Letters"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Letters": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.drop_replies": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Drop Replies"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Replies": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.drop_gap": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "Drop Gap"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Gap": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dax_measures.svg_drop_status_pill": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dax Measures",
+			          "ConceptualProperty": "SVG Drop Status Pill"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Status": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "dim_property.state_group": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Dim_property",
+			          "ConceptualProperty": "State Group"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "State": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json
+

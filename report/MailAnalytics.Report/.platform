@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "MailAnalytics"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "b87a66a7-05fa-4755-aa4a-bb2dab692b3d"
+  }
+}

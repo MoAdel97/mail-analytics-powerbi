@@ -1,0 +1,129 @@
+table Dim_lead
+	lineageTag: 87027585-1fff-4011-824b-ef761840e799
+
+	column lead_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 40bdcbaf-3a1c-43d5-9b83-e525fd8eb804
+		summarizeBy: none
+		sourceColumn: lead_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column lead_id
+		dataType: string
+		lineageTag: 2d37e281-ff8f-4d92-93fb-d5707e542a0a
+		summarizeBy: none
+		sourceColumn: lead_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column first_name
+		dataType: string
+		lineageTag: 88d9d479-7289-406b-8a7b-465f21882079
+		summarizeBy: none
+		sourceColumn: first_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column last_name
+		dataType: string
+		lineageTag: 12049630-9e6f-43ea-aa1d-a9f57ddcdd47
+		summarizeBy: none
+		sourceColumn: last_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column full_name
+		dataType: string
+		lineageTag: cd0f050d-9a0e-4555-899f-2057863c83b9
+		summarizeBy: none
+		sourceColumn: full_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column decedent_name
+		dataType: string
+		lineageTag: 7f4b2d42-baed-476b-975e-43a2aad04d75
+		summarizeBy: none
+		sourceColumn: decedent_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column mailing_city
+		dataType: string
+		lineageTag: a8a5d56f-6be4-40a1-bb5d-a52e21ad9e44
+		summarizeBy: none
+		sourceColumn: mailing_city
+
+		annotation SummarizationSetBy = Automatic
+
+	column mailing_state
+		dataType: string
+		lineageTag: 20cd1604-82d3-46f7-aa47-1e199951d9da
+		summarizeBy: none
+		sourceColumn: mailing_state
+
+		annotation SummarizationSetBy = Automatic
+
+	column mailing_zip
+		dataType: string
+		lineageTag: eacaac32-b724-4f12-8bb7-c7e690e1be62
+		summarizeBy: none
+		sourceColumn: mailing_zip
+
+		annotation SummarizationSetBy = Automatic
+
+	column phone_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 66095410-e183-490a-9019-998dbb4310f1
+		summarizeBy: sum
+		sourceColumn: phone_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column has_mobile
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: df1f802a-2b53-4133-905c-4d56825ef861
+		summarizeBy: none
+		sourceColumn: has_mobile
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_reachable
+		dataType: string
+		lineageTag: 3fc50ff4-6b42-4a8b-af0f-9e4e3811a222
+		summarizeBy: none
+		sourceColumn: is_reachable
+
+		annotation SummarizationSetBy = Automatic
+
+	column mailing_state_clean
+		dataType: string
+		lineageTag: 25492936-367d-44a0-b88c-f0918e858f5e
+		summarizeBy: none
+		sourceColumn: mailing_state_clean
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Phone Group' = VAR n = 'Dim_lead'[phone_count] + 0 RETURN SWITCH ( TRUE (), n = 0, "None found", n = 1, "1", n <= 3, "2–3", n <= 6, "4–6", "7 or more" )
+		dataType: string
+		displayFolder: Overview groups
+		lineageTag: 8cfc4992-b9ef-4b46-8f96-c720de8a2752
+
+	partition Dim_lead = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_lead.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"lead_key", "phone_count"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"lead_key", Int64.Type}, {"lead_id", type text}, {"first_name", type text}, {"last_name", type text}, {"full_name", type text}, {"decedent_name", type text}, {"mailing_city", type text}, {"mailing_state", type text}, {"mailing_zip", type text}, {"phone_count", Int64.Type}, {"is_reachable", type text}, {"mailing_state_clean", type text}}, "en-US"),
+				    Logical = Table.TransformColumns(Typed, {{"has_mobile", each if _ = null or _ = "" then null else _ = "1", type logical}})
+				in
+				    Logical
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,7 @@
+case_type_key,case_type_code,case_type_label,trace_method,sort_order
+1,PRB,Probate,Heir search,1
+2,PFC,Pre-foreclosure,Owner search,2
+3,FCL,Foreclosure,Owner search,3
+4,DIV,Divorce,Owner search,4
+5,TXL,Tax lien,Owner search,5
+0,UNK,Unknown,None,9

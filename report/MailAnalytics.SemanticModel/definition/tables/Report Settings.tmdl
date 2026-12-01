@@ -1,0 +1,25 @@
+/// One-row table holding the report's as-of date (parameter AsOfDate). Freshness is measured from this date, not today.
+table 'Report Settings'
+	lineageTag: 1fc8dbea-f518-43e2-8b48-80745e8cad55
+
+	column as_of_date
+		dataType: dateTime
+		formatString: d mmm yyyy
+		lineageTag: bd376916-42df-4a3c-a3a0-761204a408ef
+		summarizeBy: none
+		sourceColumn: as_of_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition 'Report Settings' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [as_of_date = date], {{AsOfDate}})
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

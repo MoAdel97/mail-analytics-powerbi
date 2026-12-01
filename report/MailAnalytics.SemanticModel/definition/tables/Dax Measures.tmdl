@@ -1,0 +1,1766 @@
+table 'Dax Measures'
+	lineageTag: 9731269b-a186-43cf-b386-43579b3183ef
+
+	measure 'Properties Number' = DISTINCTCOUNT ( 'Fact_mailing'[property_key] )
+		formatString: #,0
+		lineageTag: 9902228d-2121-4b3a-999e-5edb763eea47
+
+	measure Letters = ```
+			
+			        COUNTROWS ( 'Fact_mailing' )
+			```
+		formatString: #,0
+		lineageTag: bb1b3250-9101-4d60-b9c9-7ba5d5ae73d7
+
+	measure Responses = CALCULATE ( DISTINCTCOUNT ( 'Fact_response'[mailing_id] ), 'Fact_response'[is_spam] = FALSE () )
+		formatString: #,0
+		lineageTag: 13299d50-1f1f-4582-a81f-e3f78b70c3ae
+
+	measure 'Letters Matured' = SUMX ( 'Fact_mailing', RELATED ( 'Dim_drop'[expected_response_pct] ) )
+		formatString: #,0.0
+		lineageTag: ad44c18a-1fc3-47a9-b46d-216efbe967f8
+
+	measure 'Mature Letters' = CALCULATE ( [Letters], 'Dim_drop'[maturity] = "Mature" )
+		formatString: #,0
+		lineageTag: 0bc218f5-6a5b-4200-9688-f1c3469c7e15
+
+	measure 'Mature Responses' = CALCULATE ( [Responses], 'Dim_drop'[maturity] = "Mature" )
+		formatString: #,0
+		lineageTag: 1364dd4d-c3b4-4eb9-a67e-fa2337781f88
+
+	measure 'Baseline Rate' = DIVIDE ( [Mature Responses], [Mature Letters] )
+		formatString: 0.000%;-0.000%;0.000%
+		lineageTag: 2daded95-ad9b-4b02-bc5b-995dff3f1b8a
+
+	measure 'Median Days to Respond' = MEDIANX ( VALUES ( 'Fact_response'[mailing_id] ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) )
+		formatString: 0
+		lineageTag: 30220f09-08d4-5ff2-98ff-85566a0989b0
+
+	measure 'Late Responses' = COUNTROWS ( FILTER ( VALUES ( 'Fact_response'[mailing_id] ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) > 60 ) )
+		formatString: #,0
+		lineageTag: 03d67ba1-fe5e-543e-8b9f-7d7d2a99ccaa
+
+	measure Drops = DISTINCTCOUNT ( 'Fact_mailing'[drop_key] )
+		formatString: #,0
+		lineageTag: 8af55708-cd7a-5b2b-8036-d83fcd1683b3
+
+	measure 'Delivery Rate' = DIVIDE ( SUM ( 'Dim_drop'[delivered] ), SUM ( 'Dim_drop'[piece_count] ) )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: f1b725a4-8a01-5604-8658-7f55a9a546ee
+
+	measure 'Expected Responses' = [Letters Matured] * CALCULATE ( [Baseline Rate], REMOVEFILTERS ( 'Dim_drop' ), REMOVEFILTERS ( 'Dim_batch' ), REMOVEFILTERS ( 'Dim_date' ) )
+		formatString: #,0.0
+		lineageTag: a7817752-e7ba-5ed4-9763-436230f544a1
+
+	measure 'Shortfall Probability' = VAR e = [Expected Responses] RETURN IF ( e > 0, POISSON.DIST ( [Responses] + 0, e, TRUE () ) )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 2b2f0787-3005-5078-80b1-f529d48b3a2f
+
+	measure Status = VAR e = [Expected Responses] VAR p = [Shortfall Probability] RETURN SWITCH ( TRUE (), ISBLANK ( [Letters] ), BLANK (), [Letters Matured] = 0, "Not delivered yet", e < 3, "Too few to call", p < 0.05, "Below expected", "On track" )
+		lineageTag: 904ad129-319d-567b-b46a-dc3c2c3f6a2d
+
+	/// Replies to the letters in context (spam excluded). Follows every filter on the letters, including offer size and mail flags, and ignores reply dates.
+	measure Replies = CALCULATE ( DISTINCTCOUNT ( 'Fact_response'[mailing_id] ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+		formatString: #,0
+		displayFolder: Overview
+		lineageTag: 419fe9e4-503d-41a8-9e1a-9ff79f1e5618
+
+	measure 'Replies (Connected, All Filters)' = CALCULATE ( [Replies], 'Fact_response'[event_type] <> "Missed" )
+		formatString: #,0
+		displayFolder: Overview
+		lineageTag: 7a46160f-d48f-4b5b-ab8e-008de6f5e3ba
+
+	/// Replies divided by letters adjusted for time in market.
+	measure 'Reply Rate' = DIVIDE ( [Replies], [Letters Matured] )
+		formatString: 0.00%
+		displayFolder: Overview
+		lineageTag: 5d1e88ca-9f0b-4f1d-8eb8-185e992db88a
+
+	measure 'Reply Rate Low' = VAR n = [Letters Matured] VAR x = [Replies] + 0 VAR p = DIVIDE ( x, n ) VAR z = 1.96 VAR den = 1 + z * z / n VAR mid = ( p + z * z / ( 2 * n ) ) / den VAR h = z * SQRT ( p * ( 1 - p ) / n + z * z / ( 4 * n * n ) ) / den RETURN IF ( n > 0, MAX ( 0, mid - h ) )
+		formatString: 0.00%
+		displayFolder: Overview
+		lineageTag: 4345f373-fc6d-4b80-b134-315e412cd5c1
+
+	measure 'Reply Rate High' = VAR n = [Letters Matured] VAR x = [Replies] + 0 VAR p = DIVIDE ( x, n ) VAR z = 1.96 VAR den = 1 + z * z / n VAR mid = ( p + z * z / ( 2 * n ) ) / den VAR h = z * SQRT ( p * ( 1 - p ) / n + z * z / ( 4 * n * n ) ) / den RETURN IF ( n > 0, mid + h )
+		formatString: 0.00%
+		displayFolder: Overview
+		lineageTag: f92a1b90-ffc8-4f4e-9f3f-b41babc16a6c
+
+	measure 'Median Days to Reply' = CALCULATE ( [Median Days to Respond], REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+		formatString: 0
+		displayFolder: Overview
+		lineageTag: 7d5b6f1f-7e23-446c-9302-6a64f4101d26
+
+	measure 'Replies Within 60 Days %' = VAR late = CALCULATE ( [Late Responses], REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) ) RETURN DIVIDE ( [Replies] - late, [Replies] )
+		formatString: 0%
+		displayFolder: Overview
+		lineageTag: bd411811-cd80-4dfd-b78f-5faeb959b1c7
+
+	/// Replies (spam excluded) to letters from drops that are not yet mature (under 60 days since in-home).
+	measure 'In-Market Replies' = CALCULATE ( [Replies], KEEPFILTERS ( 'Dim_drop'[maturity] <> "Mature" ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 83faa699-c1de-477c-8888-6a44448134cc
+
+	/// Time-adjusted letters of not-yet-mature drops x the reply rate of mature drops (same case type / state mix; drop, batch and date filters removed for the baseline).
+	measure 'In-Market Expected Replies' =
+			VAR _lm = CALCULATE ( [Letters Matured], KEEPFILTERS ( 'Dim_drop'[maturity] <> "Mature" ) )
+			VAR _base = CALCULATE ( [Reply Rate], REMOVEFILTERS ( 'Dim_drop' ), REMOVEFILTERS ( 'Dim_batch' ), REMOVEFILTERS ( 'Dim_date' ), 'Dim_drop'[maturity] = "Mature" )
+			RETURN _lm * _base
+		formatString: #,0.0
+		displayFolder: Redesign
+		lineageTag: b73c5314-5a97-4096-9edc-eeb22922fb13
+
+	/// On track / Below expected (Poisson, p < 0.05) / Too few to judge (expected under 3) for in-market drops.
+	measure 'In-Market Status' =
+			VAR _e = [In-Market Expected Replies]
+			VAR _x = [In-Market Replies] + 0
+			RETURN SWITCH ( TRUE (), ISBLANK ( _e ) || _e < 3, "Too few to judge", POISSON.DIST ( _x, _e, TRUE () ) < 0.05, "Below expected", "On track" )
+		displayFolder: Redesign
+		lineageTag: 6f9f3217-a6b9-4362-9cae-07c61dd09be4
+
+	measure 'In-Market Drops' = CALCULATE ( COUNTROWS ( FILTER ( VALUES ( 'Dim_drop'[drop_key] ), [Letters Matured] > 0 ) ), KEEPFILTERS ( 'Dim_drop'[maturity] <> "Mature" ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 404489ba-61eb-46a3-9311-34a4844d85f9
+
+	/// Letters from mature drops (60+ days since in-home).
+	measure 'Letters Settled' = CALCULATE ( [Letters], KEEPFILTERS ( 'Dim_drop'[maturity] = "Mature" ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 7f1648e9-cf15-4b09-bc6d-3a792badd9d6
+
+	/// Letters from drops that are not yet mature (under 60 days since in-home, or not yet delivered).
+	measure 'Letters Still in Market' = CALCULATE ( [Letters], KEEPFILTERS ( 'Dim_drop'[maturity] <> "Mature" ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: c50b3f8a-17e7-4ace-a6a5-d24ef5a0a4c5
+
+	measure 'Latest Reply Date' =
+			VAR _k = CALCULATE ( MAX ( 'Fact_response'[response_date_key] ), REMOVEFILTERS () )
+			RETURN DATE ( INT ( _k / 10000 ), MOD ( INT ( _k / 100 ), 100 ), MOD ( _k, 100 ) )
+		formatString: d mmm yyyy
+		displayFolder: Redesign
+		lineageTag: 8df63582-4779-4f91-8710-9fe7f3e7b07c
+
+	measure 'Latest Drop Date' = CALCULATE ( MAX ( 'Dim_drop'[inhome_50] ), REMOVEFILTERS () )
+		formatString: d mmm yyyy
+		displayFolder: Redesign
+		lineageTag: 2dc142ce-a679-4f9b-8c2c-f19bfef2cb75
+
+	measure 'Summary Subtitle' =
+			VAR _L = [Letters]
+			VAR _R = [Replies] + 0
+			VAR _rate = [Reply Rate]
+			VAR _st = [In-Market Status]
+			RETURN FORMAT ( _L, "#,0" ) & " letters and " & FORMAT ( _R, "#,0" ) & " replies: " & FORMAT ( _rate * 100, "0.00" ) & "%, "
+			    & IF ( _rate > 0, "about 1 reply per " & FORMAT ( 1 / _rate, "#,0" ) & " letters.", "no replies yet." )
+			    & SWITCH ( _st, "On track", " Drops still in market are on track.", "Below expected", " Drops still in market are running below expected.", "" )
+		displayFolder: Redesign
+		lineageTag: d9805630-d514-4f6e-834f-24c466ab4bc1
+
+	measure 'Quarter Chart Title' =
+			VAR _overall = [Reply Rate]
+			VAR _T = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Dim_drop'[inhome_quarter] ), 'Dim_drop'[inhome_quarter] <> "No in-home date" ), "@q", 'Dim_drop'[inhome_quarter], "@LM", [Letters Matured], "@R", [Replies] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@LM] > 0 )
+			VAR _above = FILTER ( _T, [@R] >= 10 && [@lo] > _overall )
+			VAR _below = FILTER ( _T, [@R] >= 10 && [@hi] < _overall )
+			VAR _na = COUNTROWS ( _above ) + 0
+			VAR _nb = COUNTROWS ( _below ) + 0
+			VAR _rest = IF ( COUNTROWS ( _T ) > _na + _nb, "; other quarters are in line", "" )
+			VAR _aTxt = IF ( _na > 2, _na & " quarters", CONCATENATEX ( _above, [@q], " and ", [@q], ASC ) )
+			VAR _bTxt = IF ( _nb > 2, _nb & " quarters", CONCATENATEX ( _below, [@q], " and ", [@q], ASC ) )
+			RETURN SWITCH ( TRUE (),
+			    ISBLANK ( _overall ) || _overall = 0, "No replies yet in this selection",
+			    _na + _nb = 0, "No quarter stands out from the overall rate",
+			    _nb = 0, _aTxt & " replied above the overall rate" & _rest,
+			    _na = 0, _bTxt & " replied below the overall rate" & _rest,
+			    _aTxt & " replied above and " & _bTxt & " below the overall rate" )
+		displayFolder: Redesign
+		lineageTag: ece5ceb4-394f-49b7-952e-990629fa3d29
+
+	measure 'Finding Case Type' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@n", 'Dim_case_type'[case_type_label], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			VAR _top = TOPN ( 1, _t, [@p], DESC )
+			VAR _bot = TOPN ( 1, _t, [@p], ASC )
+			VAR _tn = MAXX ( _top, [@n] )
+			VAR _bn = MAXX ( _bot, [@n] )
+			VAR _ratio = DIVIDE ( MAXX ( _top, [@p] ), MAXX ( _bot, [@p] ) )
+			VAR _r1 = ROUND ( _ratio, 1 )
+			VAR _w = SWITCH ( TRUE (), _r1 >= 1.9 && _r1 <= 2.1, "twice as often as", _r1 >= 2.9 && _r1 <= 3.1, "three times as often as", FORMAT ( _ratio, "0.0" ) & ( UNICHAR ( 215 ) & " as often as" ) )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) < 2, "Too few replies to compare case types",
+			    _ratio < 1.2, "Case types reply at similar rates",
+			    _tn & " replies " & _w & " " & IF ( CONTAINSSTRING ( _bn, "/" ), _bn, LOWER ( _bn ) ) )
+		displayFolder: Redesign
+		lineageTag: 662442a1-aaa3-46d3-bf85-a3c8e78fd08e
+
+	measure 'Finding Case Type Detail' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@n", 'Dim_case_type'[case_type_label], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			VAR _top = TOPN ( 1, _t, [@p], DESC )
+			VAR _bot = TOPN ( 1, _t, [@p], ASC )
+			RETURN IF ( COUNTROWS ( _t ) < 2, "Each case type needs 10+ replies",
+			    FORMAT ( MAXX ( _top, [@p] ) * 100, "0.00" ) & "% vs " & FORMAT ( MAXX ( _bot, [@p] ) * 100, "0.00" ) & "%" )
+		displayFolder: Redesign
+		lineageTag: 9844d13f-b8ae-4fe3-99aa-1722b0961168
+
+	measure 'Finding Phones' =
+			VAR _hR = CALCULATE ( [Replies] + 0, 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _hlo = CALCULATE ( [Reply Rate Low], 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _hhi = CALCULATE ( [Reply Rate High], 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _lR = CALCULATE ( [Replies] + 0, 'Dim_lead'[Phone Group] = "None found" )
+			VAR _llo = CALCULATE ( [Reply Rate Low], 'Dim_lead'[Phone Group] = "None found" )
+			VAR _lhi = CALCULATE ( [Reply Rate High], 'Dim_lead'[Phone Group] = "None found" )
+			RETURN SWITCH ( TRUE (),
+			    _hR < 10 || _lR < 10, "Too few replies to judge the phone-number effect",
+			    _hlo > _lhi, "More phone numbers found, more replies",
+			    _llo > _hhi, "Fewer phone numbers found, more replies",
+			    "No clear phone-number effect" )
+		displayFolder: Redesign
+		lineageTag: ce93ce0e-f1b6-4209-9fbb-d9353bb5ca34
+
+	measure 'Finding Phones Detail' =
+			VAR _hp = CALCULATE ( [Reply Rate], 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _lp = CALCULATE ( [Reply Rate], 'Dim_lead'[Phone Group] = "None found" )
+			RETURN "7+ numbers " & FORMAT ( _hp * 100, "0.00" ) & "% vs none " & FORMAT ( _lp * 100, "0.00" ) & "%"
+		displayFolder: Redesign
+		lineageTag: 234387a1-e3af-4c69-8b24-0ad5a84ee209
+
+	measure 'Finding State' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			VAR _top = TOPN ( 1, _t, [@p], DESC )
+			RETURN IF ( COUNTROWS ( _t ) = 0, "Too few replies to compare states", MAXX ( _top, [@n] ) & " replies most" )
+		displayFolder: Redesign
+		lineageTag: cb996869-70c8-44ab-9486-22f0cd1d1493
+
+	measure 'Finding State Detail' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			VAR _bot = TOPN ( 1, _t, [@p], ASC )
+			RETURN "vs " & FORMAT ( [Reply Rate] * 100, "0.00" ) & "% overall"
+			    & IF ( COUNTROWS ( _t ) >= 2, ( " " & UNICHAR ( 183 ) & " " ) & MAXX ( _bot, [@n] ) & " lowest at " & FORMAT ( MAXX ( _bot, [@p] ) * 100, "0.00" ) & "%" )
+		displayFolder: Redesign
+		lineageTag: a6ea51df-cad0-4577-8370-d301f21d1b7a
+
+	measure 'SVG Subtitle' = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='22' viewBox='0 0 1024 22' font-family='Segoe UI, sans-serif'><text x='0' y='16' font-size='16' fill='%235D6B85'>" & SUBSTITUTE ( [Summary Subtitle], "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: e42431a9-2ba8-438d-a945-8c078847e6ff
+		dataCategory: ImageUrl
+
+	/// Whole KPI tile (245.5 x 88): white rounded card, blue left accent bar, label, value, context.
+	measure 'SVG KPI Letters' =
+			"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='%232563A6'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Letters mailed</text>"
+			    & "<text x='20' y='58' font-size='36' font-weight='600' fill='%2316233F'>" & FORMAT ( [Letters], "#,0" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & FORMAT ( [Drops], "#,0" ) & ( " drops " & UNICHAR ( 183 ) & " " ) & FORMAT ( [Properties Number], "#,0" ) & " properties</text></svg>"
+		displayFolder: Redesign
+		lineageTag: c3e0e89e-5e72-4097-9c45-5271c9ddf03f
+		dataCategory: ImageUrl
+
+	/// Whole KPI tile (245.5 x 88): white rounded card, teal left accent bar, label, value, context.
+	measure 'SVG KPI Replies' =
+			"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='%2314A098'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Replies</text>"
+			    & "<text x='20' y='58' font-size='36' font-weight='600' fill='%2316233F'>" & FORMAT ( [Replies] + 0, "#,0" ) & "</text>"
+			    & ( "<text x='20' y='78' font-size='14' fill='%237A869C'>Spam excluded " & UNICHAR ( 183 ) & " median " ) & FORMAT ( [Median Days to Reply], "#,0" ) & " days</text></svg>"
+		displayFolder: Redesign
+		lineageTag: bdb8c48d-19be-47f5-a013-ed9d7cc39c61
+		dataCategory: ImageUrl
+
+	/// Whole hero KPI tile (245.5 x 88): navy rounded card, white value, no accent bar.
+	measure 'SVG KPI Rate' =
+			VAR _r = [Reply Rate]
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<rect width='245.5' height='88' rx='10' fill='%2316233F'/>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%23AEB9D0'>Response rate, time-adjusted</text>"
+			    & "<text x='20' y='58' font-size='36' font-weight='600' fill='white'>" & IF ( ISBLANK ( _r ), UNICHAR ( 8212 ), FORMAT ( _r * 100, "0.00" ) & "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%23AEB9D0'>" & IF ( ISBLANK ( _r ), "", "95%25 range " & FORMAT ( [Reply Rate Low] * 100, "0.00" ) & UNICHAR ( 8211 ) & FORMAT ( [Reply Rate High] * 100, "0.00" ) & "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 0a7c9983-781d-4526-99c2-c69fec19dde1
+		dataCategory: ImageUrl
+
+	/// Whole KPI tile (245.5 x 88): white rounded card, status-coloured left accent bar, replies vs expected, drop count and status pill.
+	measure 'SVG KPI Expected' =
+			VAR _x = [In-Market Replies] + 0
+			VAR _e = [In-Market Expected Replies]
+			VAR _st = [In-Market Status]
+			VAR _d = [In-Market Drops] + 0
+			VAR _bar = SWITCH ( _st, "Below expected", "%23E4605E", "On track", "%2314A098", "%23AAB4C4" )
+			VAR _pill = SWITCH ( _st, "Below expected", "Below", "On track", "On track", "Too few" )
+			VAR _pf = SWITCH ( _st, "Below expected", "%23FDE8E7", "On track", "%23DDF3F1", "%23EEF1F5" )
+			VAR _pt = SWITCH ( _st, "Below expected", "%23E4605E", "On track", "%230E8077", "%237A869C" )
+			VAR _pw = LEN ( _pill ) * 7 + 16
+			VAR _px = 233 - _pw
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>In-market replies vs expected</text>"
+			    & "<text x='20' y='58' font-size='36' font-weight='600' fill='%2316233F'>" & FORMAT ( _x, "#,0" )
+			    & IF ( ISBLANK ( _e ), "", "<tspan font-size='20' font-weight='400' fill='%235D6B85'> vs " & FORMAT ( _e, "#,0" ) & " expected</tspan>" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & FORMAT ( _d, "#,0" ) & IF ( _d = 1, " drop", " drops" ) & " under 60 days</text>"
+			    & "<rect x='" & _px & "' y='64' width='" & _pw & "' height='19' rx='9.5' fill='" & _pf & "'/>"
+			    & "<text x='" & ( _px + _pw / 2 ) & "' y='78' font-size='12.5' font-weight='600' text-anchor='middle' fill='" & _pt & "'>" & _pill & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 18579114-471a-48b3-b69b-5c759b650532
+		dataCategory: ImageUrl
+
+	measure 'SVG Stand Out' =
+			VAR _rows = {
+			    ( 0, [Finding Case Type Value], [Finding Case Type], [Finding Case Type Detail], "%232563A6" ),
+			    ( 1, [Finding Phones Value], [Finding Phones], [Finding Phones Detail], "%2314A098" ),
+			    ( 2, [Finding State Value], [Finding State], [Finding State Detail], "%23F2A93B" ) }
+			VAR _body = CONCATENATEX ( _rows,
+			    VAR _j = [Value1]
+			    VAR _top = 66 + _j * 72
+			    VAR _h = [Value3]
+			    VAR _d = [Value4]
+			    VAR _hc = IF ( LEN ( _h ) > 28, MAXX ( FILTER ( GENERATESERIES ( 1, 28 ), MID ( _h, [Value], 1 ) = " " ), [Value] ) )
+			    VAR _h1 = IF ( ISBLANK ( _hc ), _h, LEFT ( _h, _hc - 1 ) )
+			    VAR _h2 = IF ( ISBLANK ( _hc ), "", MID ( _h, _hc + 1, 200 ) )
+			    VAR _dc = IF ( LEN ( _d ) > 31, MAXX ( FILTER ( GENERATESERIES ( 1, 31 ), MID ( _d, [Value], 1 ) = " " ), [Value] ) )
+			    VAR _d1 = IF ( ISBLANK ( _dc ), _d, LEFT ( _d, _dc - 1 ) )
+			    VAR _d2 = IF ( ISBLANK ( _dc ), "", MID ( _d, _dc + 1, 200 ) )
+			    VAR _dy = _top + IF ( _h2 = "", 32, 50 )
+			    RETURN
+			    IF ( _j > 0, "<line x1='20' x2='310' y1='" & ( _top - 11 ) & "' y2='" & ( _top - 11 ) & "' stroke='%23EEF1F5'/>" )
+			    & "<rect x='20' y='" & _top & "' width='64' height='44' rx='6' fill='" & [Value5] & "'/>"
+			    & "<text x='52' y='" & ( _top + 28 ) & "' font-size='17' font-weight='700' fill='white' text-anchor='middle'>" & SUBSTITUTE ( [Value2], "%", "%25" ) & "</text>"
+			    & "<text x='96' y='" & ( _top + 13 ) & "' font-size='15' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _h1, "%", "%25" ) & "</text>"
+			    & IF ( _h2 <> "", "<text x='96' y='" & ( _top + 31 ) & "' font-size='15' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _h2, "%", "%25" ) & "</text>" )
+			    & "<text x='96' y='" & _dy & "' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _d1, "%", "%25" ) & "</text>"
+			    & IF ( _d2 <> "", "<text x='96' y='" & ( _dy + 17 ) & "' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _d2, "%", "%25" ) & "</text>" ),
+			    "", [Value1], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='330' height='286' viewBox='0 0 330 286' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>What stands out</text>"
+			    & "<text x='20' y='50' font-size='14' fill='%237A869C'>Groups with 10+ replies</text>"
+			    & _body & "</svg>"
+		displayFolder: Redesign
+		lineageTag: c2027ee6-dc6a-449d-8300-f79403d7cda8
+		dataCategory: ImageUrl
+
+	measure 'SVG Rate by Quarter' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Dim_drop'[inhome_quarter] ), 'Dim_drop'[inhome_quarter] <> "No in-home date" ), "@q", 'Dim_drop'[inhome_quarter], "@LM", [Letters Matured], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@LM] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _q = [@q] RETURN COUNTROWS ( FILTER ( _T0, [@q] <= _q ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _maxv = MAX ( MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall ), 0.001 )
+			VAR _step = SWITCH ( TRUE (), _maxv <= 0.008, 0.002, _maxv <= 0.015, 0.0025, _maxv <= 0.03, 0.005, 0.01 )
+			VAR _top = ROUNDUP ( _maxv / _step, 0 ) * _step
+			VAR _nt = ROUND ( _top / _step, 0 )
+			VAR _x0 = 56
+			VAR _x1 = 660
+			VAR _y0 = 76
+			VAR _y1 = 240
+			VAR _sy = ( _y1 - _y0 ) / _top
+			VAR _slot = ( _x1 - _x0 ) / _n
+			VAR _k = ROUNDUP ( _n / 12, 0 )
+			VAR _grid = CONCATENATEX ( GENERATESERIES ( 0, _nt, 1 ),
+			    VAR _v = [Value] * _step
+			    VAR _gy = FORMAT ( _y1 - _v * _sy, "0.0" )
+			    RETURN "<line x1='" & _x0 & "' x2='" & _x1 & "' y1='" & _gy & "' y2='" & _gy & "' stroke='" & IF ( [Value] = 0, "%23DDE3EC", "%23EEF1F5" ) & "'/>"
+			        & "<text x='" & ( _x0 - 10 ) & "' y='" & FORMAT ( _y1 - _v * _sy + 4, "0.0" ) & "' font-size='12.5' fill='%235D6B85' text-anchor='end'>" & FORMAT ( _v * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _oy = FORMAT ( _y1 - MIN ( _overall, _top ) * _sy, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _x0 & "' x2='" & _x1 & "' y1='" & _oy & "' y2='" & _oy & "' stroke='%2316233F' stroke-opacity='0.75' stroke-dasharray='4 3'/>" )
+			VAR _ranges = CONCATENATEX ( FILTER ( _T, [@R] >= 10 ),
+			    VAR _up = [@lo] > _overall
+			    VAR _dn = [@hi] < _overall
+			    VAR _cx = FORMAT ( _x0 + _slot * ( [@i] - 0.5 ), "0.0" )
+			    RETURN "<line x1='" & _cx & "' x2='" & _cx & "' y1='" & FORMAT ( _y1 - MIN ( [@lo], _top ) * _sy, "0.0" ) & "' y2='" & FORMAT ( _y1 - MIN ( [@hi], _top ) * _sy, "0.0" ) & "' stroke='" & IF ( _up, "%23BDE7E3", IF ( _dn, "%23F6CFCE", "%23D7DFEB" ) ) & "' stroke-width='9' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _marks = CONCATENATEX ( _T,
+			    VAR _i = [@i]
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _col = IF ( _up, "%2314A098", IF ( _dn, "%23E4605E", "%232563A6" ) )
+			    VAR _cx = _x0 + _slot * ( _i - 0.5 )
+			    VAR _py = _y1 - MIN ( [@p], _top ) * _sy
+			    RETURN
+			    IF ( _weak,
+			        "<circle cx='" & FORMAT ( _cx, "0.0" ) & "' cy='" & FORMAT ( _py, "0.0" ) & "' r='5.5' fill='white' stroke='%23AAB4C4' stroke-width='1.8'/>",
+			        "<circle cx='" & FORMAT ( _cx, "0.0" ) & "' cy='" & FORMAT ( _py, "0.0" ) & "' r='" & IF ( _up || _dn, "7", "5.5" ) & "' fill='" & _col & "' stroke='white' stroke-width='1.5'/>" )
+			    & IF ( _up || _dn, "<text x='" & FORMAT ( _cx + 11, "0.0" ) & "' y='" & FORMAT ( _py + 4.5, "0.0" ) & "' font-size='13' font-weight='600' fill='" & _col & "'>" & FORMAT ( [@p] * 100, "0.00" ) & "%25</text>" )
+			    & IF ( MOD ( _i - 1, _k ) = 0, "<text x='" & FORMAT ( _cx, "0.0" ) & "' y='" & ( _y1 + 22 ) & "' font-size='12.5' fill='%235D6B85' text-anchor='middle'>" & [@q] & "</text>" ),
+			    "", [@i], ASC )
+			VAR _refLabel = IF ( _overall > 0, "<text x='" & _x1 & "' y='" & FORMAT ( _y1 - MIN ( _overall, _top ) * _sy - 6, "0.0" ) & "' font-size='12' fill='%2316233F' text-anchor='end'>Overall " & FORMAT ( _overall * 100, "0.00" ) & "%25</text>" )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='680' height='286' viewBox='0 0 680 286' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( [Quarter Chart Title], "%", "%25" ) & "</text>"
+			    & ( "<text x='20' y='50' font-size='14' fill='%237A869C'>Response rate by in-home quarter, with 95%25 range " & UNICHAR ( 183 ) & " hollow dot = fewer than 10 replies</text>" )
+			    & _grid & _ranges & _ref & _marks & _refLabel & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 875de80a-0e41-4bca-a16e-88bffe633095
+		dataCategory: ImageUrl
+
+	measure 'Finding Case Type Value' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			VAR _ratio = DIVIDE ( MAXX ( _t, [@p] ), MINX ( _t, [@p] ) )
+			RETURN IF ( COUNTROWS ( _t ) < 2, UNICHAR ( 8212 ), FORMAT ( _ratio, "0.0" ) & UNICHAR ( 215 ) )
+		displayFolder: Redesign
+		lineageTag: 87f8fe35-1ce7-4395-8397-6ad5d70544ba
+
+	measure 'Finding Phones Value' =
+			VAR _hR = CALCULATE ( [Replies] + 0, 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _lR = CALCULATE ( [Replies] + 0, 'Dim_lead'[Phone Group] = "None found" )
+			VAR _hp = CALCULATE ( [Reply Rate], 'Dim_lead'[Phone Group] = "7 or more" )
+			VAR _lp = CALCULATE ( [Reply Rate], 'Dim_lead'[Phone Group] = "None found" )
+			RETURN IF ( _hR < 10 || _lR < 10 || _lp = 0, UNICHAR ( 8212 ), FORMAT ( DIVIDE ( _hp, _lp ), "0.0" ) & UNICHAR ( 215 ) )
+		displayFolder: Redesign
+		lineageTag: 96d771c8-ad30-4f4f-8859-9418098daf3d
+
+	measure 'Finding State Value' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			RETURN IF ( COUNTROWS ( _t ) = 0, UNICHAR ( 8212 ), FORMAT ( MAXX ( _t, [@p] ) * 100, "0.00" ) & "%" )
+		displayFolder: Redesign
+		lineageTag: 72629f77-4008-4041-b44c-1188b55fdc66
+
+	measure 'Months Chart Title' =
+			VAR _m = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Dim_drop'[inhome_month] ), 'Dim_drop'[inhome_month] <> "No in-home date" ), "@d", DATE ( VALUE ( LEFT ( 'Dim_drop'[inhome_month], 4 ) ), VALUE ( MID ( 'Dim_drop'[inhome_month], 6, 2 ) ), 1 ), "@L", [Letters] + 0 ), [@L] > 0 )
+			VAR _cut = EDATE ( MAXX ( _m, [@d] ), -12 )
+			VAR _rec = AVERAGEX ( FILTER ( _m, [@d] > _cut ), [@L] )
+			VAR _ear = AVERAGEX ( FILTER ( _m, [@d] <= _cut ), [@L] )
+			VAR _chg = DIVIDE ( _rec, _ear ) - 1
+			VAR _s = MINX ( FILTER ( _m, [@d] > _cut ), [@d] )
+			VAR _mo = MONTH ( _s )
+			VAR _season = SWITCH ( TRUE (), _mo IN { 3, 4, 5 }, "spring " & YEAR ( _s ), _mo IN { 6, 7, 8 }, "summer " & YEAR ( _s ), _mo IN { 9, 10, 11 }, "autumn " & YEAR ( _s ), "winter " & IF ( _mo = 12, YEAR ( _s ) + 1, YEAR ( _s ) ) )
+			RETURN SWITCH ( TRUE (),
+			    ISBLANK ( _ear ) || COUNTROWS ( _m ) < 6, "Letters mailed by in-home month",
+			    _chg > 0.25, "Mailing picked up from " & _season,
+			    _chg < -0.25, "Mailing slowed from " & _season,
+			    "Mailing has been steady month to month" )
+		displayFolder: Redesign
+		lineageTag: af2aba0a-713a-404e-8af8-151f17ee0e2a
+
+	measure 'Months Chart Subtitle' =
+			VAR _m = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Dim_drop'[inhome_month] ), 'Dim_drop'[inhome_month] <> "No in-home date" ), "@d", DATE ( VALUE ( LEFT ( 'Dim_drop'[inhome_month], 4 ) ), VALUE ( MID ( 'Dim_drop'[inhome_month], 6, 2 ) ), 1 ), "@L", [Letters] + 0 ), [@L] > 0 )
+			VAR _cut = EDATE ( MAXX ( _m, [@d] ), -12 )
+			VAR _rec = AVERAGEX ( FILTER ( _m, [@d] > _cut ), [@L] )
+			VAR _ear = AVERAGEX ( FILTER ( _m, [@d] <= _cut ), [@L] )
+			RETURN "Letters mailed by in-home month" & IF ( NOT ISBLANK ( _ear ), ( " " & UNICHAR ( 183 ) & " about " ) & FORMAT ( _rec, "#,0" ) & " a month over the last 12 months vs " & FORMAT ( _ear, "#,0" ) & " before" )
+		displayFolder: Redesign
+		lineageTag: dda108ae-432b-4cae-81aa-a8e0684c5873
+
+	/// Letters (in thousands) for the busiest in-home month in the current selection; blank for every other month. Drives the single peak label on the months chart.
+	measure 'Peak Month Letters' =
+			VAR _all = ADDCOLUMNS ( FILTER ( ALLSELECTED ( 'Dim_drop'[In-home Month Label], 'Dim_drop'[inhome_month] ), 'Dim_drop'[inhome_month] <> "No in-home date" ), "@L", [Letters] )
+			VAR _cur = [Letters]
+			RETURN IF ( HASONEVALUE ( 'Dim_drop'[inhome_month] ) && _cur > 0 && _cur = MAXX ( _all, [@L] ), DIVIDE ( _cur, 1000 ) )
+		formatString: 0.0"k"
+		displayFolder: Redesign
+		lineageTag: 1c7c42db-a7e0-4457-a147-644b452d58a9
+
+	measure 'SVG Freshness' =
+			VAR _r = [Latest Reply Date]
+			VAR _d = [Latest Drop Date]
+			VAR _days = INT ( [As-of Date] - _r )
+			VAR _stale = _days > 14
+			VAR _t2 = IF ( _stale, "%23F2C27A", "%238FA0BF" )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='172' height='62' viewBox='0 0 172 62' font-family='Segoe UI, sans-serif'>"
+			    & "<rect x='0.5' y='0.5' width='171' height='61' rx='6' fill='" & IF ( _stale, "%23F2A93B' fill-opacity='0.10", "%231F2F52" ) & "' stroke='" & IF ( _stale, "%23F2A93B' stroke-opacity='0.35", "%232C3F69" ) & "'/>"
+			    & "<text x='12' y='19' font-size='13' font-weight='600' fill='" & IF ( _stale, "%23F2A93B", "%23AEB9D0" ) & "'>" & IF ( _stale, ( UNICHAR ( 9888 ) & " " ), "" ) & "Data is " & _days & IF ( _days = 1, " day", " days" ) & " old</text>"
+			    & "<text x='12' y='37' font-size='12.5' fill='" & _t2 & "'>Latest drop " & FORMAT ( _d, "d mmm yyyy" ) & "</text>"
+			    & "<text x='12' y='53' font-size='12.5' fill='" & _t2 & "'>Latest reply " & FORMAT ( _r, "d mmm yyyy" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 98a70bde-e3e7-46e3-9524-116aaf5ed14e
+		dataCategory: ImageUrl
+
+	measure 'SVG Months Legend' =
+			"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='18' viewBox='0 0 240 18' font-family='Segoe UI, sans-serif'>"
+			    & "<rect x='0' y='4' width='10' height='10' rx='2' fill='%232563A6'/><text x='15' y='13.5' font-size='12.5' fill='%235D6B85'>Settled (60+ days)</text>"
+			    & "<rect x='136' y='4' width='10' height='10' rx='2' fill='%23B9C7DD'/><text x='151' y='13.5' font-size='12.5' fill='%235D6B85'>Still in market</text></svg>"
+		displayFolder: Redesign
+		lineageTag: d9b1b92e-b45c-4e55-822d-c6927fd290aa
+		dataCategory: ImageUrl
+
+	/// Busiest in-home month x 1.15. Pins the months chart's column axis so the peak label lines up.
+	measure 'Months Axis Max' =
+			VAR _m = MAXX ( FILTER ( ADDCOLUMNS ( ALLSELECTED ( 'Dim_drop'[In-home Month Label], 'Dim_drop'[inhome_month] ), "@L", [Letters] ), 'Dim_drop'[inhome_month] <> "No in-home date" ), [@L] )
+			RETURN _m * 1.15
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: f1085cfd-813c-4cb1-88ce-6c7053efeeee
+
+	/// Months Axis Max in thousands, for the hidden peak-label axis.
+	measure 'Months Axis Max k' = DIVIDE ( [Months Axis Max], 1000 )
+		formatString: 0.0
+		displayFolder: Redesign
+		lineageTag: 0c0e7cc9-5736-46f6-b4ec-a1377796b949
+
+	/// Who replies: case-type card title (one line): best vs lowest case type with 10+ replies.
+	measure 'Case Card Title' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@n", 'Dim_case_type'[case_type_label], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			VAR _tn = MAXX ( TOPN ( 1, _t, [@p], DESC ), [@n] )
+			VAR _bn = MAXX ( TOPN ( 1, _t, [@p], ASC ), [@n] )
+			VAR _ratio = DIVIDE ( MAXX ( _t, [@p] ), MINX ( _t, [@p] ) )
+			VAR _r1 = ROUND ( _ratio, 1 )
+			VAR _w = SWITCH ( TRUE (), _r1 >= 1.9 && _r1 <= 2.1, "twice", _r1 >= 2.9 && _r1 <= 3.1, "three times", FORMAT ( _ratio, "0.0" ) & UNICHAR ( 215 ) )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) < 2, "Too few replies to compare case types",
+			    _ratio < 1.2, "Case types reply at similar rates",
+			    _tn & ": " & _w & " the " & IF ( CONTAINSSTRING ( _bn, "/" ), _bn, LOWER ( _bn ) ) & " rate" )
+		displayFolder: Redesign
+		lineageTag: ab3dc776-08bc-5fd5-b056-39d3cc880d55
+
+	/// Who replies: phone-number card title, states the finding.
+	measure 'Phones Card Title' =
+			SWITCH ( [Finding Phones],
+			    "More phone numbers found, more replies", "The more numbers found, the more replies",
+			    "Fewer phone numbers found, more replies", "The fewer numbers found, the more replies",
+			    [Finding Phones] )
+		displayFolder: Redesign
+		lineageTag: 1d54ff3f-04a1-5d2e-acd1-7c96e84bbc81
+
+	/// Who replies: state card title (best and worst named state with 10+ replies).
+	measure 'State Card Title' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			VAR _tn = MAXX ( TOPN ( 1, _t, [@p], DESC ), [@n] )
+			VAR _bn = MAXX ( TOPN ( 1, _t, [@p], ASC ), [@n] )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) = 0, "Too few replies to compare states",
+			    COUNTROWS ( _t ) = 1, _tn & " is the only state with 10+ replies",
+			    _tn & " leads; " & _bn & " trails" )
+		displayFolder: Redesign
+		lineageTag: cb34d418-33a7-57c2-885e-738d015f6a55
+
+	/// Who replies: offer-formula card title. Formulas ran in different periods, so the title says so.
+	measure 'Formula Card Title' =
+			VAR _o = [Reply Rate]
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_batch'[pricing_era] ), "@n", 'Dim_batch'[pricing_era], "@R", [Replies] + 0, "@p", [Reply Rate], "@lo", [Reply Rate Low] ), [@R] >= 10 && [@lo] > _o )
+			VAR _tn = MAXX ( TOPN ( 1, _t, [@p], DESC ), [@n] )
+			RETURN IF ( COUNTROWS ( _t ) = 0, "No offer formula clearly stands out",
+			    _tn & " stands out (different period)" )
+		displayFolder: Redesign
+		lineageTag: b1d0b595-5ac0-5aac-bc9f-9a51c4451aea
+
+	/// Who replies: 'No clear effect' when every offer band with 10+ replies has a 95% range overlapping the overall rate.
+	measure 'Offer Size Effect' =
+			VAR _o = [Reply Rate]
+			VAR _t = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Fact_mailing'[Offer Band] ), 'Fact_mailing'[Offer Band] <> "No offer" ), "@n", 'Fact_mailing'[Offer Band], "@R", [Replies] + 0, "@p", [Reply Rate], "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@R] >= 10 )
+			VAR _up = FILTER ( _t, [@lo] > _o )
+			VAR _dn = FILTER ( _t, [@hi] < _o )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) = 0, "Too few replies",
+			    COUNTROWS ( _up ) > 0, MAXX ( TOPN ( 1, _up, [@p], DESC ), [@n] ) & " above",
+			    COUNTROWS ( _dn ) > 0, MAXX ( TOPN ( 1, _dn, [@p], ASC ), [@n] ) & " below",
+			    "No clear effect" )
+		displayFolder: Redesign
+		lineageTag: 88015d5e-43e2-5b39-a9f1-dd2574f466c0
+
+	/// Who replies: range of offer-band rates (bands with 10+ replies).
+	measure 'Offer Size Effect Detail' =
+			VAR _t = FILTER ( ADDCOLUMNS ( FILTER ( VALUES ( 'Fact_mailing'[Offer Band] ), 'Fact_mailing'[Offer Band] <> "No offer" ), "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			RETURN IF ( COUNTROWS ( _t ) = 0, "each band needs 10+ replies",
+			    IF ( [Offer Size Effect] = "No clear effect", "every band ", "bands range " ) & FORMAT ( MINX ( _t, [@p] ) * 100, "0.00" ) & UNICHAR ( 8211 ) & FORMAT ( MAXX ( _t, [@p] ) * 100, "0.00" ) & "%" )
+		displayFolder: Redesign
+		lineageTag: c3a1f379-fed8-5fa9-841f-f579c1363b93
+
+	/// Who replies: offer-size card title.
+	measure 'Offer Size Card Title' =
+			SWITCH ( TRUE (),
+			    [Offer Size Effect] = "No clear effect", "Offer size makes little difference",
+			    [Offer Size Effect] = "Too few replies", "Too few replies to judge offer size",
+			    "Offer size matters: " & [Offer Size Effect] & " overall" )
+		displayFolder: Redesign
+		lineageTag: 19a42079-1868-5dc3-9827-a6a174d2fafa
+
+	/// Who replies: property-type card title (share of letters with no property type).
+	measure 'Property Type Card Title' =
+			VAR _s = DIVIDE ( CALCULATE ( [Letters], 'Dim_property'[Property Group] = "Not recorded" ), [Letters] )
+			RETURN IF ( _s = 0 || ISBLANK ( _s ), "Response rate by property type",
+			    SWITCH ( TRUE (), _s >= 0.62 && _s <= 0.71, "Two-thirds", _s >= 0.45 && _s <= 0.55, "Half", _s >= 0.3 && _s <= 0.36, "A third", FORMAT ( _s, "0%" ) )
+			    & " of letters lack a property type" )
+		displayFolder: Redesign
+		lineageTag: 86e186ae-5157-58b2-b887-577782dd8d5e
+
+	/// Who replies: case type with the highest rate among those with 10+ replies.
+	measure 'Best Case Type' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@n", 'Dim_case_type'[case_type_label], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			RETURN IF ( COUNTROWS ( _t ) = 0, UNICHAR ( 8212 ), MAXX ( TOPN ( 1, _t, [@p], DESC ), [@n] ) )
+		displayFolder: Redesign
+		lineageTag: 3a35a1f6-739b-582c-be47-86a3a2d3f832
+
+	/// Who replies: best case-type rate and the lowest case type for comparison.
+	measure 'Best Case Type Detail' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@n", 'Dim_case_type'[case_type_label], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 )
+			VAR _top = TOPN ( 1, _t, [@p], DESC )
+			VAR _bot = TOPN ( 1, _t, [@p], ASC )
+			VAR _bn = MAXX ( _bot, [@n] )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) = 0, "each case type needs 10+ replies",
+			    COUNTROWS ( _t ) = 1, FORMAT ( MAXX ( _top, [@p] ) * 100, "0.00" ) & ( "% " & UNICHAR ( 183 ) & " only type with 10+ replies" ),
+			    FORMAT ( MAXX ( _top, [@p] ) * 100, "0.00" ) & ( "% " & UNICHAR ( 183 ) & " " ) & IF ( CONTAINSSTRING ( _bn, "/" ), _bn, LOWER ( _bn ) ) & " " & FORMAT ( MAXX ( _bot, [@p] ) * 100, "0.00" ) & "%" )
+		displayFolder: Redesign
+		lineageTag: 8910ee57-5972-53a1-b5e9-8157d685fac7
+
+	/// Who replies: named state with the highest rate among those with 10+ replies.
+	measure 'Best State' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			RETURN IF ( COUNTROWS ( _t ) = 0, UNICHAR ( 8212 ), MAXX ( TOPN ( 1, _t, [@p], DESC ), [@n] ) )
+		displayFolder: Redesign
+		lineageTag: e482ffde-2494-5887-8b81-85154d711f94
+
+	/// Who replies: best state rate and the lowest named state.
+	measure 'Best State Detail' =
+			VAR _t = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@n", 'Dim_property'[State Group], "@R", [Replies] + 0, "@p", [Reply Rate] ), [@R] >= 10 && [@n] <> "All other states" )
+			VAR _bot = TOPN ( 1, _t, [@p], ASC )
+			RETURN IF ( COUNTROWS ( _t ) = 0, "each state needs 10+ replies",
+			    FORMAT ( MAXX ( TOPN ( 1, _t, [@p], DESC ), [@p] ) * 100, "0.00" ) & "%"
+			    & IF ( COUNTROWS ( _t ) >= 2, ( " " & UNICHAR ( 183 ) & " " ) & MAXX ( _bot, [@n] ) & " lowest at " & FORMAT ( MAXX ( _bot, [@p] ) * 100, "0.00" ) & "%" ) )
+		displayFolder: Redesign
+		lineageTag: 4d7eaada-dea6-5d3b-bfc3-03ad85398ade
+
+	/// Who replies: page subtitle, the answer in one sentence.
+	measure 'Who Replies Subtitle' =
+			VAR _case = [Best Case Type]
+			VAR _ph = [Finding Phones] = "More phone numbers found, more replies"
+			VAR _a = IF ( _case <> UNICHAR ( 8212 ), _case & " owners" )
+			VAR _b = IF ( _ph, "owners with more phone numbers found" )
+			VAR _s1 = SWITCH ( TRUE (),
+			    _a <> "" && _b <> "", _a & ", and " & _b & ", reply most.",
+			    _a <> "", _a & " reply most.",
+			    _b <> "", "Owners with more phone numbers found reply most.",
+			    "Too few replies in this selection to say who replies most." )
+			VAR _e = [Offer Size Effect]
+			VAR _s2 = SWITCH ( TRUE (), _e = "No clear effect", " Offer size makes little difference.", _e = "Too few replies", "", " Offer size matters: " & _e & " overall." )
+			RETURN _s1 & _s2
+		displayFolder: Redesign
+		lineageTag: 3269de85-cba1-551c-8e47-18e0454bee1f
+
+	measure 'SVG WR Subtitle' = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='22' viewBox='0 0 1024 22' font-family='Segoe UI, sans-serif'><text x='0' y='16' font-size='16' fill='%235D6B85'>" & SUBSTITUTE ( [Who Replies Subtitle], "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 338c7be7-0ea0-55c8-bf22-e70440f08743
+		dataCategory: ImageUrl
+
+	/// Who replies hero tile (245.5 x 88): navy, 7+ numbers vs none found.
+	measure 'SVG WR KPI Phones' =
+			VAR _v = [Finding Phones Value]
+			VAR _c = [Finding Phones Detail]
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<rect width='245.5' height='88' rx='10' fill='%2316233F'/>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%23AEB9D0'>Phone numbers found</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='white'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%23AEB9D0'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 94a81640-bf0a-5b34-9188-5719a2ba1363
+		dataCategory: ImageUrl
+
+	/// Who replies KPI tile (245.5 x 88): best case type, blue bar.
+	measure 'SVG WR KPI Case' =
+			VAR _v = [Best Case Type]
+			VAR _c = [Best Case Type Detail]
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = "%232563A6"
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Best case type</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 75a93e26-7e96-543c-a430-0c7097f3a1f0
+		dataCategory: ImageUrl
+
+	/// Who replies KPI tile (245.5 x 88): best state, amber bar.
+	measure 'SVG WR KPI State' =
+			VAR _v = [Best State]
+			VAR _c = [Best State Detail]
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = "%23F2A93B"
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Best state</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 1a50c88e-9060-522c-8c88-070ab458c746
+		dataCategory: ImageUrl
+
+	/// Who replies KPI tile (245.5 x 88): offer-size effect; teal/coral bar only when a band clearly differs.
+	measure 'SVG WR KPI Offer' =
+			VAR _v = [Offer Size Effect]
+			VAR _c = [Offer Size Effect Detail]
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = VAR _e = [Offer Size Effect] RETURN SWITCH ( TRUE (), RIGHT ( _e, 5 ) = "above", "%2314A098", RIGHT ( _e, 5 ) = "below", "%23E4605E", "%23B9C7DD" )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Offer size</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: a6c223f2-1f23-5aab-abcd-c6ff0bddae70
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by case type with 95% ranges.
+	measure 'SVG WR Case Type' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_case_type'[case_type_label] ), "@lab", 'Dim_case_type'[case_type_label], "@o", SWITCH ( 'Dim_case_type'[case_type_label], "Probate", 1, "Pre-foreclosure", 2, "Foreclosure", 3, "Divorce", 4, 5 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [Case Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By case type</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: f19f08d3-71f7-592c-b1a0-13e8c3bae4ec
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by phone numbers found.
+	measure 'SVG WR Phones' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_lead'[Phone Group] ), "@lab", 'Dim_lead'[Phone Group], "@o", SWITCH ( 'Dim_lead'[Phone Group], "None found", 1, "1", 2, ( "2" & UNICHAR ( 8211 ) & "3" ), 3, ( "4" & UNICHAR ( 8211 ) & "6" ), 4, 5 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [Phones Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By phone numbers found for the owner</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: a8b7c688-36be-502f-a6bb-41af9003d57b
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by property state.
+	measure 'SVG WR State' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[State Group] ), "@lab", 'Dim_property'[State Group], "@o", SWITCH ( 'Dim_property'[State Group], "Texas", 1, "Arizona", 2, "Ohio", 3, "Michigan", 4, "Virginia", 5, 6 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [State Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By property state, top five by letters</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: ed452632-6114-585f-a171-d98566ce1931
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by offer formula.
+	measure 'SVG WR Formula' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_batch'[pricing_era] ), "@lab", 'Dim_batch'[pricing_era], "@o", SWITCH ( 'Dim_batch'[pricing_era], "Formula A", 1, "Formula B", 2, "Formula C", 3, "Formula D", 4, 5 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [Formula Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By offer formula</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: f8ae53e1-e8d6-5d3b-96cb-713edbf9b1d3
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by offer band (No offer left out).
+	measure 'SVG WR Offer Size' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Fact_mailing'[Offer Band] ), "@lab", 'Fact_mailing'[Offer Band], "@o", SWITCH ( 'Fact_mailing'[Offer Band], "Under $100k", 1, ( "$100k" & UNICHAR ( 8211 ) & "150k" ), 2, ( "$150k" & UNICHAR ( 8211 ) & "200k" ), 3, ( "$200k" & UNICHAR ( 8211 ) & "300k" ), 4, ( "$300k" & UNICHAR ( 8211 ) & "500k" ), 5, "$500k+", 6, 7 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 && [@lab] <> "No offer" )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [Offer Size Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By offer amount on the letter</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 1ed87df4-23cb-5b3a-a9f7-9ae798d966de
+		dataCategory: ImageUrl
+
+	/// Who replies dot-plot card (332 x 233): rate by property type.
+	measure 'SVG WR Property Type' =
+			VAR _overall = [Reply Rate]
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_property'[Property Group] ), "@lab", SWITCH ( 'Dim_property'[Property Group], "Mobile / manufactured", "Mobile home", "Land, multi-family, other", "Land, multi-family", 'Dim_property'[Property Group] ), "@o", SWITCH ( 'Dim_property'[Property Group], "Not recorded", 1, "Single family", 2, "Mobile / manufactured", 3, "Condo / townhouse", 4, 5 ), "@L", [Letters], "@R", [Replies] + 0, "@p", [Reply Rate] + 0, "@lo", [Reply Rate Low], "@hi", [Reply Rate High] ), [@L] > 0 )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _o = [@o] RETURN COUNTROWS ( FILTER ( _T0, [@o] < _o ) ) )
+			VAR _n = MAX ( 1, COUNTROWS ( _T ) )
+			VAR _title = SUBSTITUTE ( [Property Type Card Title], "%", "%25" )
+			VAR _cut = IF ( LEN ( _title ) <= 44, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 45 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _l1 = IF ( _two, LEFT ( _title, _cut - 1 ), _title )
+			VAR _l2 = IF ( _two, MID ( _title, _cut + 1, 200 ), "" )
+			VAR _sy = IF ( _two, 61, 43 )
+			VAR _rt = _sy + 12
+			VAR _rowh = MIN ( 25, ( 233 - _rt - 28 ) / _n )
+			VAR _yb = _rt + _rowh * _n
+			VAR _maxv = MAX ( MAXX ( FILTER ( _T, [@R] >= 10 ), [@hi] ), _overall )
+			VAR _top = IF ( _maxv <= 0.0065, 0.006, ROUNDUP ( _maxv / 0.003, 0 ) * 0.003 )
+			VAR _x0 = 182
+			VAR _sx = 92 / _top
+			VAR _clip = _top * 1.05
+			VAR _gy1 = FORMAT ( _rt - 4, "0.0" )
+			VAR _gy2 = FORMAT ( _yb + 2, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gx = FORMAT ( _x0 + [Value] * 92, "0.0" )
+			    RETURN "<line x1='" & _gx & "' x2='" & _gx & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%23EEF1F5'/>"
+			        & "<text x='" & _gx & "' y='" & FORMAT ( _yb + 17, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & FORMAT ( [Value] * _top * 100, "0.0#" ) & "%25</text>",
+			    "", [Value], ASC )
+			VAR _ox = FORMAT ( _x0 + MIN ( _overall, _top ) * _sx, "0.0" )
+			VAR _ref = IF ( _overall > 0, "<line x1='" & _ox & "' x2='" & _ox & "' y1='" & _gy1 & "' y2='" & _gy2 & "' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			VAR _rng = CONCATENATEX ( FILTER ( _T, [@R] > 0 ),
+			    VAR _weak = [@R] < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _cy = FORMAT ( _rt + _rowh * ( [@i] + 0.5 ), "0.0" )
+			    RETURN "<line x1='" & FORMAT ( _x0 + MIN ( [@lo], _clip ) * _sx, "0.0" ) & "' x2='" & FORMAT ( _x0 + MIN ( [@hi], _clip ) * _sx, "0.0" ) & "' y1='" & _cy & "' y2='" & _cy
+			        & "' stroke='" & SWITCH ( TRUE (), _weak, "%23E9EDF3", _up, "%23BDE7E3", _dn, "%23F6CFCE", "%23D7DFEB" ) & "' stroke-width='7' stroke-linecap='round'/>",
+			    "", [@i], ASC )
+			VAR _mk = CONCATENATEX ( _T,
+			    VAR _R = [@R]
+			    VAR _weak = _R < 10
+			    VAR _up = NOT _weak && [@lo] > _overall
+			    VAR _dn = NOT _weak && [@hi] < _overall
+			    VAR _c = SWITCH ( TRUE (), _up, "%2314A098", _dn, "%23E4605E", "%232563A6" )
+			    VAR _cy = _rt + _rowh * ( [@i] + 0.5 )
+			    VAR _cys = FORMAT ( _cy, "0.0" )
+			    VAR _ty = FORMAT ( _cy + 4.5, "0.0" )
+			    VAR _px = FORMAT ( _x0 + MIN ( [@p], _clip ) * _sx, "0.0" )
+			    RETURN "<text x='16' y='" & _ty & "' font-size='12.5' fill='" & IF ( _weak, "%237A869C", "%2316233F" ) & "'>" & SUBSTITUTE ( [@lab], "&", "&amp;" ) & "</text>"
+			        & "<text x='170' y='" & _ty & "' font-size='11.5' fill='%237A869C' text-anchor='end'>" & FORMAT ( [@L], "#,0" ) & "</text>"
+			        & IF ( _weak,
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/>",
+			            "<circle cx='" & _px & "' cy='" & _cys & "' r='5.5' fill='" & _c & "' stroke='white' stroke-width='1.5'/>" )
+			        & "<text x='318' y='" & _ty & "' font-size='12.5' text-anchor='end' font-weight='" & IF ( _weak, "400", "600" ) & "' fill='"
+			        & IF ( _weak, "%237A869C", IF ( _up || _dn, _c, "%2316233F" ) ) & "'>" & IF ( _R > 0, FORMAT ( [@p] * 100, "0.00" ) & "%25", UNICHAR ( 8212 ) ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='233' viewBox='0 0 332 233' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='16' y='26' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l1 & "</text>"
+			    & IF ( _two, "<text x='16' y='44' font-size='14.5' font-weight='600' fill='%2316233F'>" & _l2 & "</text>" )
+			    & "<text x='16' y='" & _sy & "' font-size='12.5' fill='%237A869C'>By property type</text>"
+			    & IF ( COUNTROWS ( _T ) = 0,
+			        "<text x='16' y='" & ( _rt + 20 ) & "' font-size='12.5' fill='%237A869C'>No letters in the current filters</text>",
+			        _grid & _rng & _ref & _mk )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: d63cd3a2-1c6e-5504-aea7-9a55ce8914eb
+		dataCategory: ImageUrl
+
+	/// Who replies: shared legend under the dot-plot grid.
+	measure 'SVG WR Legend' =
+			VAR _o = [Reply Rate]
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='20' viewBox='0 0 1024 20' font-family='Segoe UI, sans-serif' font-size='12.5' fill='%235D6B85'>"
+			    & "<circle cx='6' cy='10' r='5.5' fill='%2314A098'/><text x='17' y='14.5'>Clearly above overall</text>"
+			    & "<circle cx='163' cy='10' r='5.5' fill='%232563A6'/><text x='174' y='14.5'>In line</text>"
+			    & "<circle cx='237' cy='10' r='5.5' fill='%23E4605E'/><text x='248' y='14.5'>Clearly below</text>"
+			    & "<circle cx='352' cy='10' r='4.5' fill='white' stroke='%23AAB4C4' stroke-width='1.6'/><text x='363' y='14.5'>Fewer than 10 replies</text>"
+			    & "<line x1='512' x2='536' y1='10' y2='10' stroke='%2316233F' stroke-width='1.2' stroke-dasharray='3 3'/>"
+			    & "<text x='544' y='14.5'>Overall " & IF ( ISBLANK ( _o ), UNICHAR ( 8212 ), FORMAT ( _o * 100, "0.00" ) & "%25" ) & ( " " & UNICHAR ( 183 ) & " bars are 95%25 ranges</text></svg>" )
+		displayFolder: Redesign
+		lineageTag: fe7aa08c-cf2a-519c-81fc-7de90e6f31a2
+		dataCategory: ImageUrl
+
+	/// Drops in market: per-drop status built on [Status]: adds Low delivery (under 80% delivered) and splits Too few to call into Too early to call while still in market.
+	measure 'Drop Status' =
+			VAR _s = [Status]
+			VAR _d = [Delivery Rate]
+			VAR _inm = MAX ( 'Dim_drop'[maturity] ) <> "Mature"
+			RETURN IF ( HASONEVALUE ( 'Dim_drop'[drop_id] ),
+			    SWITCH ( TRUE (),
+			        ISBLANK ( _s ), BLANK (),
+			        _s = "Not delivered yet" || _s = "Below expected", _s,
+			        NOT ISBLANK ( _d ) && _d < 0.8, "Low delivery",
+			        _s = "Too few to call" && _inm, "Too early to call",
+			        _s ) )
+		displayFolder: Redesign
+		lineageTag: ed76a09b-4539-5515-99b1-7cccc4d78e2d
+
+	/// Drops in market table: in-home date of one drop.
+	measure 'Drop In-home' = IF ( HASONEVALUE ( 'Dim_drop'[drop_id] ), MAX ( 'Dim_drop'[inhome_50] ) )
+		formatString: d mmm yyyy
+		displayFolder: Redesign
+		lineageTag: 10dab044-5d5e-593e-acee-e90bf8562bc2
+
+	/// Drops in market table: days since in-home (as loaded).
+	measure 'Drop Days' = IF ( HASONEVALUE ( 'Dim_drop'[drop_id] ), MAX ( 'Dim_drop'[days_since_inhome] ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: df75ffa4-8e84-5c7f-afd3-c49ed6f817b6
+
+	/// Drops in market table: replies for one drop, 0 shown as 0.
+	measure 'Drop Replies' = IF ( HASONEVALUE ( 'Dim_drop'[drop_id] ) && [Letters] > 0, [Replies] + 0 )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: c7bcdb37-07d8-5e12-b600-f89bb8aac1f1
+
+	/// Drops in market table: replies minus expected.
+	measure 'Drop Gap' = IF ( HASONEVALUE ( 'Dim_drop'[drop_id] ) && [Letters Matured] > 0, [Replies] + 0 - [Expected Responses] )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Redesign
+		lineageTag: abb65763-8f04-5baa-bff7-4c2b16d39ed4
+
+	/// Drops in market table: amber text when under 80% delivered.
+	measure 'Drop Delivered Colour' = VAR _d = [Delivery Rate] RETURN IF ( NOT ISBLANK ( _d ) && _d < 0.8, "#B9741A", "#16233F" )
+		displayFolder: Redesign
+		lineageTag: 761ef2fb-3e6c-5dd3-a5da-b162179eafd0
+
+	/// Drops in market table: coral gap on Below expected rows.
+	measure 'Drop Gap Colour' = IF ( [Drop Status] = "Below expected", "#E4605E", "#16233F" )
+		displayFolder: Redesign
+		lineageTag: dab42cbc-2133-529d-9e9f-90e113303a9c
+
+	/// Drops in market table: status pill (108 x 22), right-aligned.
+	measure 'SVG Drop Status Pill' =
+			VAR _s = [Drop Status]
+			VAR _w = SWITCH ( _s, "On track", 62, "Below expected", 100, "Low delivery", 83, "Too early to call", 101, "Too few to call", 95, "Not delivered yet", 108, 90 )
+			RETURN IF ( NOT ISBLANK ( _s ),
+			    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='108' height='22' viewBox='0 0 108 22' font-family='Segoe UI, sans-serif'>"
+			    & "<rect x='" & ( 108 - _w ) & "' y='1.5' width='" & _w & "' height='19' rx='9.5' fill='" & SWITCH ( _s, "On track", "%23DDF3F1", "Below expected", "%23FDE8E7", "Low delivery", "%23FDF1DC", "Too early to call", "%23EEF1F5", "Too few to call", "%23EEF1F5", "Not delivered yet", "%23EEF1F5", "%23EEF1F5" ) & "'/>"
+			    & "<text x='" & ( 108 - _w / 2 ) & "' y='15.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='" & SWITCH ( _s, "On track", "%230E8077", "Below expected", "%23E4605E", "Low delivery", "%23B9741A", "Too early to call", "%235D6B85", "Too few to call", "%235D6B85", "Not delivered yet", "%235D6B85", "%235D6B85" ) & "'>" & _s & "</text></svg>" )
+		displayFolder: Redesign
+		lineageTag: 8040f63f-ed4b-50c3-9760-ba64706e051c
+		dataCategory: ImageUrl
+
+	/// Letters in drops still in market (under 60 days) that have been delivered.
+	measure 'In-Market Letters' = CALCULATE ( [Letters], KEEPFILTERS ( 'Dim_drop'[maturity] <> "Mature" ), KEEPFILTERS ( 'Dim_drop'[expected_response_pct] > 0 ) )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 65e23e42-5189-5dba-963a-8638df996093
+
+	/// Drops with letters and under 80% delivered.
+	measure 'Low Delivery Drops' = COUNTROWS ( FILTER ( VALUES ( 'Dim_drop'[drop_id] ), VAR _d = [Delivery Rate] RETURN [Letters] > 0 && NOT ISBLANK ( _d ) && _d < 0.8 ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: b3bbe95a-9f0c-53e1-8d4d-1a04666a1bf0
+
+	/// Drops whose status is Below expected or Low delivery.
+	measure 'Drops to Check' = COUNTROWS ( FILTER ( VALUES ( 'Dim_drop'[drop_id] ), [Letters] > 0 && [Drop Status] IN { "Below expected", "Low delivery" } ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: f76b58cb-6d12-5f15-b14c-f71e89cebea0
+
+	/// Drops in market: page subtitle.
+	measure 'Drops Subtitle' =
+			VAR _n = [In-Market Drops] + 0
+			VAR _x = [In-Market Replies] + 0
+			VAR _e = [In-Market Expected Replies]
+			VAR _st = [In-Market Status]
+			VAR _they = IF ( _n = 1, " It's ", " Together they're " )
+			VAR _cmp = FORMAT ( _x, "#,0" ) & IF ( _x = 1, " reply", " replies" ) & " against about " & FORMAT ( _e, "#,0" ) & "."
+			RETURN IF ( _n = 0, "No drops are collecting replies right now.",
+			    FORMAT ( _n, "#,0" ) & IF ( _n = 1, " drop is", " drops are" ) & " still collecting replies."
+			    & SWITCH ( _st,
+			        "Below expected", _they & "below expected: " & _cmp,
+			        "On track", _they & "on track: " & _cmp,
+			        " Too few replies expected yet to judge them." ) )
+		displayFolder: Redesign
+		lineageTag: c072f690-8660-53ff-a24d-dfdd9a3c4987
+
+	/// Drops in market: table card subtitle.
+	measure 'Drop Table Subtitle' = ( "Latest drops first " & UNICHAR ( 183 ) & " expected = letters in market " & UNICHAR ( 215 ) & " the mature rate, adjusted for days in market " & UNICHAR ( 183 ) & " scroll for more" )
+		displayFolder: Redesign
+		lineageTag: 8cc34fb5-c4d7-5f94-ae33-0b7751df6583
+
+	/// Drops in market: table card title, states the finding for drops still in market.
+	measure 'Drop Table Title' =
+			VAR _t = ADDCOLUMNS ( FILTER ( VALUES ( 'Dim_drop'[drop_id] ), [Letters Matured] > 0 && CALCULATE ( MAX ( 'Dim_drop'[maturity] ) ) <> "Mature" ), "@s", [Drop Status] )
+			VAR _nb = COUNTROWS ( FILTER ( _t, [@s] = "Below expected" ) ) + 0
+			VAR _nl = COUNTROWS ( FILTER ( _t, [@s] = "Low delivery" ) ) + 0
+			VAR _wb = SWITCH ( _nb, 1, "One", 2, "Two", 3, "Three", FORMAT ( _nb, "0" ) )
+			VAR _wl = SWITCH ( _nl, 1, "one", 2, "two", 3, "three", FORMAT ( _nl, "0" ) )
+			RETURN SWITCH ( TRUE (),
+			    COUNTROWS ( _t ) = 0, "No drops are in market right now",
+			    _nb = 0 && _nl = 0, "No recent drop needs a look yet",
+			    _nb = 0, "No recent drop is below expected yet; " & _wl & " had low delivery",
+			    _nl = 0, _wb & IF ( _nb = 1, " recent drop is", " recent drops are" ) & " below expected",
+			    _wb & IF ( _nb = 1, " recent drop is", " recent drops are" ) & " below expected and " & _wl & " had low delivery" )
+		displayFolder: Redesign
+		lineageTag: 6dca1d93-0dc4-52cc-86a0-1fa3d38ac9bc
+
+	measure 'SVG DM Subtitle' = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='22' viewBox='0 0 1024 22' font-family='Segoe UI, sans-serif'><text x='0' y='16' font-size='16' fill='%235D6B85'>" & SUBSTITUTE ( [Drops Subtitle], "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 2db8ddf9-1117-5de8-8ee8-30bc7438c25f
+		dataCategory: ImageUrl
+
+	/// Drops in market KPI tile (245.5 x 88): drops under 60 days, blue bar.
+	measure 'SVG DM KPI InMarket' =
+			VAR _v = FORMAT ( [In-Market Drops] + 0, "#,0" )
+			VAR _c = FORMAT ( [In-Market Letters] + 0, "#,0" ) & " letters still collecting replies"
+			VAR _bar = "%232563A6"
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Drops in market (under 60 days)</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 69f68feb-5436-5bfb-84ad-53cd4b20fb10
+		dataCategory: ImageUrl
+
+	/// Drops in market KPI tile (245.5 x 88): delivery rate, amber bar.
+	measure 'SVG DM KPI Delivery' =
+			VAR _v = IF ( ISBLANK ( [Delivery Rate] ), UNICHAR ( 8212 ), FORMAT ( [Delivery Rate], "0.0%" ) )
+			VAR _c = FORMAT ( [Low Delivery Drops], "#,0" ) & " of " & FORMAT ( [Drops] + 0, "#,0" ) & " drops under 80% delivered"
+			VAR _bar = "%23F2A93B"
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Delivery rate</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: e2852185-1250-5348-9eb4-d941493c1a54
+		dataCategory: ImageUrl
+
+	/// Drops in market KPI tile (245.5 x 88): drops to check, coral bar (teal when none).
+	measure 'SVG DM KPI Check' =
+			VAR _v = FORMAT ( [Drops to Check], "#,0" )
+			VAR _c = "of " & FORMAT ( [Drops] + 0, "#,0" ) & " drops"
+			VAR _bar = IF ( [Drops to Check] > 0, "%23E4605E", "%2314A098" )
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Drops to check</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 33a0781c-3e19-5562-8606-dad588eaa473
+		dataCategory: ImageUrl
+
+	/// Drops in market hero tile (245.5 x 88): navy, in-market replies vs expected with status pill.
+	measure 'SVG DM KPI Hero' =
+			VAR _x = [In-Market Replies] + 0
+			VAR _e = [In-Market Expected Replies]
+			VAR _st = [In-Market Status]
+			VAR _d = [In-Market Drops] + 0
+			VAR _pill = SWITCH ( _st, "Below expected", "Below", "On track", "On track", "Too few" )
+			VAR _pf = SWITCH ( _st, "Below expected", "%23E4605E", "On track", "%2314A098", "%232C3F69" )
+			VAR _pt = SWITCH ( _st, "Below expected", "white", "On track", "white", "%23AEB9D0" )
+			VAR _pw = LEN ( _pill ) * 7 + 16
+			VAR _px = 233 - _pw
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<rect width='245.5' height='88' rx='10' fill='%2316233F'/>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%23AEB9D0'>In-market replies vs expected</text>"
+			    & "<text x='20' y='58' font-size='36' font-weight='600' fill='white'>" & FORMAT ( _x, "#,0" )
+			    & IF ( ISBLANK ( _e ), "", "<tspan font-size='20' font-weight='400' fill='%23AEB9D0'> vs " & FORMAT ( _e, "#,0" ) & " expected</tspan>" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%23AEB9D0'>" & FORMAT ( _d, "#,0" ) & IF ( _d = 1, " drop", " drops" ) & " under 60 days</text>"
+			    & "<rect x='" & _px & "' y='64' width='" & _pw & "' height='19' rx='9.5' fill='" & _pf & "'/>"
+			    & "<text x='" & ( _px + _pw / 2 ) & "' y='78' font-size='12.5' font-weight='600' text-anchor='middle' fill='" & _pt & "'>" & _pill & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: e52cdca9-eb40-5102-8022-5390ddac2962
+		dataCategory: ImageUrl
+
+	/// Drops in market card (300 x 460): replies so far (bar) vs expected (line) for drops still in market.
+	measure 'SVG DM Replies vs Expected' =
+			VAR _T0 = FILTER ( ADDCOLUMNS ( VALUES ( 'Dim_drop'[drop_id] ), "@id", 'Dim_drop'[drop_id], "@ih", CALCULATE ( MAX ( 'Dim_drop'[inhome_50] ) ), "@m", CALCULATE ( MAX ( 'Dim_drop'[maturity] ) ), "@LM", [Letters Matured], "@R", [Replies] + 0, "@E", [Expected Responses] ), [@LM] > 0 && [@m] <> "Mature" )
+			VAR _T = ADDCOLUMNS ( _T0, "@i", VAR _d = [@ih] VAR _k = [@id] RETURN COUNTROWS ( FILTER ( _T0, [@ih] > _d || ( [@ih] = _d && [@id] < _k ) ) ) )
+			VAR _n = COUNTROWS ( _T )
+			VAR _max = MAX ( MAXX ( _T, MAX ( [@E], [@R] ) ), 0.5 )
+			VAR _x0 = 96
+			VAR _w = 174
+			VAR _sx = _w / _max
+			VAR _gap = IF ( _n > 0, MIN ( 80, 320 / _n ), 0 )
+			VAR _rows = CONCATENATEX ( _T,
+			    VAR _cy = 100 + _gap * [@i]
+			    VAR _r = [@R]
+			    VAR _ex = FORMAT ( _x0 + [@E] * _sx, "0.0" )
+			    VAR _lab = MID ( [@id], 5, 40 )
+			    RETURN "<text x='20' y='" & FORMAT ( _cy + 5, "0.0" ) & "' font-size='13.5' font-weight='600' fill='%2316233F'>" & IF ( _lab = "", [@id], _lab ) & "</text>"
+			        & "<rect x='" & _x0 & "' y='" & FORMAT ( _cy - 8, "0.0" ) & "' width='" & _w & "' height='16' rx='4' fill='%23EEF1F5'/>"
+			        & IF ( _r > 0,
+			            "<rect x='" & _x0 & "' y='" & FORMAT ( _cy - 8, "0.0" ) & "' width='" & FORMAT ( _r * _sx, "0.0" ) & "' height='16' rx='4' fill='%232563A6'/>",
+			            "<rect x='" & _x0 & "' y='" & FORMAT ( _cy - 8, "0.0" ) & "' width='3' height='16' rx='1.5' fill='%23E4605E'/>" )
+			        & "<line x1='" & _ex & "' x2='" & _ex & "' y1='" & FORMAT ( _cy - 13, "0.0" ) & "' y2='" & FORMAT ( _cy + 13, "0.0" ) & "' stroke='%2316233F' stroke-width='2.5'/>"
+			        & "<text x='" & _x0 & "' y='" & FORMAT ( _cy + 29, "0.0" ) & "' font-size='12.5' fill='%237A869C'>" & FORMAT ( _r, "#,0" ) & IF ( _r = 1, " reply", " replies" ) & ( " " & UNICHAR ( 183 ) & " " ) & FORMAT ( [@E], "#,0.0" ) & " expected</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='460' viewBox='0 0 300 460' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>Replies so far against expected</text>"
+			    & "<text x='20' y='50' font-size='14' fill='%237A869C'>Drops still in market, latest first</text>"
+			    & IF ( _n = 0, "<text x='20' y='100' font-size='13' fill='%237A869C'>No drops are in market right now</text>", _rows )
+			    & ( "<text x='20' y='441' font-size='12.5' fill='%237A869C'>Bar = replies so far " & UNICHAR ( 183 ) & " line = expected</text></svg>" )
+		displayFolder: Redesign
+		lineageTag: 40f7f71e-d603-5bc1-93c1-bfaf500ad3fe
+		dataCategory: ImageUrl
+
+	/// Drops in market: status pill legend strip (1024 x 36).
+	measure 'SVG DM Pill Legend' = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='36' viewBox='0 0 1024 36' font-family='Segoe UI, sans-serif'><rect x='16.0' y='8.5' width='62' height='19' rx='9.5' fill='%23DDF3F1'/><text x='47.0' y='22.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='%230E8077'>On track</text><text x='85.0' y='22.5' font-size='12.5' fill='%237A869C'>as expected</text><rect x='170.0' y='8.5' width='100' height='19' rx='9.5' fill='%23FDE8E7'/><text x='220.0' y='22.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='%23E4605E'>Below expected</text><text x='277.0' y='22.5' font-size='12.5' fill='%237A869C'>fewer than chance allows</text><rect x='434.9' y='8.5' width='83' height='19' rx='9.5' fill='%23FDF1DC'/><text x='476.4' y='22.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='%23B9741A'>Low delivery</text><text x='524.9' y='22.5' font-size='12.5' fill='%237A869C'>under 80%25 delivered</text><rect x='658.5' y='8.5' width='101' height='19' rx='9.5' fill='%23EEF1F5'/><text x='709.0' y='22.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='%235D6B85'>Too early to call</text><rect x='765.5' y='8.5' width='95' height='19' rx='9.5' fill='%23EEF1F5'/><text x='813.0' y='22.5' font-size='11.5' font-weight='600' text-anchor='middle' fill='%235D6B85'>Too few to call</text><text x='867.5' y='22.5' font-size='12.5' fill='%237A869C'>under 3 replies expected</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 3413b838-2b9e-591a-b882-02b7488f15c0
+		dataCategory: ImageUrl
+
+	/// Letters whose first reply came more than 60 days after in-home (follows letter filters).
+	measure 'Late Replies' =
+			VAR _f = CALCULATETABLE ( ADDCOLUMNS ( VALUES ( 'Fact_response'[mailing_id] ), "@d", CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+			RETURN COUNTROWS ( FILTER ( _f, [@d] > 60 ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: c3d1d1a0-85dd-5b53-86ce-55d64224f8d3
+
+	/// Late replies as a share of replies.
+	measure 'Late Reply Share' = DIVIDE ( [Late Replies], [Replies] )
+		formatString: 0.0%
+		displayFolder: Redesign
+		lineageTag: eb79d3f1-9beb-542b-8361-5d3afa7b3684
+
+	/// Share of replies with any contact other than a missed call.
+	measure 'Connected Contacts %' = DIVIDE ( [Replies (Connected, All Filters)], [Replies] )
+		formatString: 0.0%
+		displayFolder: Redesign
+		lineageTag: 0cd9b602-eee1-5310-b3d5-1df16801ce5c
+
+	/// Within-60-days share using only drops at least 150 days past in-home (no truncation by recent drops).
+	measure 'Within 60 Days 150+ %' =
+			VAR _f = CALCULATETABLE ( ADDCOLUMNS ( VALUES ( 'Fact_response'[mailing_id] ), "@d", CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( CALCULATETABLE ( VALUES ( 'Fact_mailing'[mailing_id] ), KEEPFILTERS ( 'Dim_drop'[days_since_inhome] >= 150 ) ), 'Fact_response'[mailing_id] ) )
+			RETURN DIVIDE ( COUNTROWS ( FILTER ( _f, [@d] <= 60 ) ), COUNTROWS ( _f ) )
+		formatString: 0.0%
+		displayFolder: Redesign
+		lineageTag: 3813e126-1e67-525d-9b18-ea3a10824548
+
+	/// When replies arrive: page subtitle.
+	measure 'Timing Subtitle' =
+			VAR _m = [Median Days to Reply]
+			VAR _w = [Replies Within 60 Days %]
+			RETURN IF ( ISBLANK ( _m ), "No replies in this selection.",
+			    "Half of replies arrive within " & FORMAT ( _m, "0" ) & IF ( _m = 1, " day", " days" ) & " and " & FORMAT ( _w, "0%" ) & " within 60, "
+			    & IF ( _w >= 0.9, "so a drop can be judged about 60 days after it lands.", "so give a drop longer than 60 days before judging it." ) )
+		displayFolder: Redesign
+		lineageTag: 5125b58f-14d1-5c92-9c24-d4f85d2de600
+
+	/// When replies arrive: cumulative curve card title.
+	measure 'Curve Title' =
+			VAR _m = [Median Days to Reply]
+			RETURN IF ( ISBLANK ( _m ), "No replies in this selection",
+			    "Half of replies arrive within " & FORMAT ( _m, "0" ) & IF ( _m = 1, " day; ", " days; " ) & FORMAT ( [Replies Within 60 Days %], "0%" ) & " within 60" )
+		displayFolder: Redesign
+		lineageTag: ae772a80-b2c4-5d6e-897b-ca57cc084a1c
+
+	/// When replies arrive: contacts card title (top contact type).
+	measure 'Contacts Title' =
+			VAR _t = ADDCOLUMNS ( { "Voicemail", "Received", "Missed", "Text" }, "@r", VAR _v = [Value] RETURN CALCULATE ( [Replies] + 0, 'Fact_response'[event_type] = _v ) )
+			VAR _top = TOPN ( 1, _t, [@r], DESC )
+			VAR _k = MAXX ( _top, [Value] )
+			VAR _s = DIVIDE ( MAXX ( _top, [@r] ), [Replies] )
+			RETURN SWITCH ( TRUE (),
+			    ISBLANK ( _s ) || _s = 0, "No contacts in this selection",
+			    _s > 0.5, SWITCH ( _k, "Voicemail", "Voicemail is how most owners reach us", "Received", "Most owners reach us by calling in", "Text", "Most owners reach us by text", "Most contacts start as a missed call" ),
+			    SWITCH ( _k, "Voicemail", "Voicemail", "Received", "A received call", "Text", "Text", "A missed call" ) & " is the most common contact type" )
+		displayFolder: Redesign
+		lineageTag: 96304f2a-ce34-5af8-9c40-60e98c49d525
+
+	/// When replies arrive: replies-by-day card title.
+	measure 'Days Title' =
+			VAR _f = CALCULATETABLE ( ADDCOLUMNS ( VALUES ( 'Fact_response'[mailing_id] ), "@d", CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+			VAR _n = COUNTROWS ( _f )
+			VAR _w14 = DIVIDE ( COUNTROWS ( FILTER ( _f, [@d] <= 14 ) ), _n )
+			VAR _late = COUNTROWS ( FILTER ( _f, [@d] > 60 ) ) + 0
+			RETURN SWITCH ( TRUE (),
+			    _n = 0, "No replies in this selection",
+			    _w14 >= 0.5, "Replies peak in the first two weeks" & IF ( _late > 0, ", with a long tail", "" ),
+			    "Most replies take more than two weeks" & IF ( _late > 0, ", with a long tail", "" ) )
+		displayFolder: Redesign
+		lineageTag: e0eafc91-88d0-5422-812c-679765473dc4
+
+	measure 'SVG WA Subtitle' = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='22' viewBox='0 0 1024 22' font-family='Segoe UI, sans-serif'><text x='0' y='16' font-size='16' fill='%235D6B85'>" & SUBSTITUTE ( [Timing Subtitle], "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: 82c23c3a-aa8c-5b9e-81d7-0ed9b8e73f2d
+		dataCategory: ImageUrl
+
+	/// When replies arrive hero tile (245.5 x 88): navy, median days to reply.
+	measure 'SVG WA KPI Median' =
+			VAR _v = VAR _m = [Median Days to Reply] RETURN IF ( ISBLANK ( _m ), UNICHAR ( 8212 ), FORMAT ( _m, "0" ) & IF ( _m = 1, " day", " days" ) )
+			VAR _c = VAR _m = [Median Days to Reply] RETURN IF ( ISBLANK ( _m ), "", "half arrive within " & IF ( _m <= 14, "2 weeks", FORMAT ( _m, "0" ) & " days" ) )
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<rect width='245.5' height='88' rx='10' fill='%2316233F'/>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%23AEB9D0'>Median days to reply</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='white'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%23AEB9D0'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: bc5782c7-c1d0-5e52-b78c-0709d6eb3dda
+		dataCategory: ImageUrl
+
+	/// When replies arrive KPI tile (245.5 x 88): replies within 60 days, teal bar.
+	measure 'SVG WA KPI Within60' =
+			VAR _v = IF ( ISBLANK ( [Replies Within 60 Days %] ), UNICHAR ( 8212 ), FORMAT ( [Replies Within 60 Days %], "0%" ) )
+			VAR _c = IF ( [Replies Within 60 Days %] >= 0.9, "judge a drop after ~60 days", "drops need longer than 60 days" )
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = "%2314A098"
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Replies within 60 days</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: a45dc4e8-2ea6-579b-991d-51c61000c58b
+		dataCategory: ImageUrl
+
+	/// When replies arrive KPI tile (245.5 x 88): late replies, amber bar.
+	measure 'SVG WA KPI Late' =
+			VAR _v = FORMAT ( [Late Replies], "#,0" )
+			VAR _c = IF ( ISBLANK ( [Late Reply Share] ), "", FORMAT ( [Late Reply Share], "0.0%" ) & " of replies" )
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = "%23F2A93B"
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Late replies, 60+ days</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: c666db2f-6cea-55f7-9020-0a686526367c
+		dataCategory: ImageUrl
+
+	/// When replies arrive KPI tile (245.5 x 88): connected contacts, blue bar.
+	measure 'SVG WA KPI Connected' =
+			VAR _v = IF ( ISBLANK ( [Connected Contacts %] ), UNICHAR ( 8212 ), FORMAT ( [Connected Contacts %], "0.0%" ) )
+			VAR _c = "any reply other than a missed call"
+			VAR _fs = MIN ( 36, ROUND ( 215 / ( MAX ( LEN ( _v ), 1 ) * 0.47 ), 1 ) )
+			VAR _bar = "%232563A6"
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='245.5' height='88' viewBox='0 0 245.5 88' font-family='Segoe UI, sans-serif'>"
+			    & "<defs><clipPath id='c'><rect width='245.5' height='88' rx='10'/></clipPath></defs>"
+			    & "<g clip-path='url(%23c)'><rect width='245.5' height='88' fill='white'/><rect width='4' height='88' fill='" & _bar & "'/></g>"
+			    & "<text x='20' y='23' font-size='14.5' fill='%235D6B85'>Connected contacts</text>"
+			    & "<text x='20' y='58' font-size='" & _fs & "' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( _v, "%", "%25" ) & "</text>"
+			    & "<text x='20' y='78' font-size='14' fill='%237A869C'>" & SUBSTITUTE ( _c, "%", "%25" ) & "</text></svg>"
+		displayFolder: Redesign
+		lineageTag: b1a16a8f-fb52-58d8-a760-a3ec00d37da3
+		dataCategory: ImageUrl
+
+	/// When replies arrive card (680 x 254): cumulative share of replies by days since in-home, judging window, median and 60-day markers, truncation footnote.
+	measure 'SVG WA Curve' =
+			VAR _f = CALCULATETABLE ( ADDCOLUMNS ( VALUES ( 'Fact_response'[mailing_id] ), "@d", CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+			VAR _n = COUNTROWS ( _f )
+			VAR _m = [Median Days to Reply]
+			VAR _xm = 150
+			VAR _x0 = 64
+			VAR _x1 = 650
+			VAR _y0 = 70
+			VAR _y1 = 200
+			VAR _sx = ( _x1 - _x0 ) / _xm
+			VAR _sy = _y1 - _y0
+			VAR _cum = ADDCOLUMNS ( GENERATESERIES ( 0, _xm, 1 ), "@c", VAR _d = [Value] RETURN DIVIDE ( COUNTROWS ( FILTER ( _f, [@d] <= _d ) ), _n ) )
+			VAR _path = "M" & _x0 & "," & _y1 & CONCATENATEX ( _cum, " L" & FORMAT ( _x0 + [Value] * _sx, "0.0" ) & "," & FORMAT ( _y1 - [@c] * _sy, "0.0" ), "", [Value], ASC )
+			VAR _c60 = MAXX ( FILTER ( _cum, [Value] = 60 ), [@c] )
+			VAR _cm = MAXX ( FILTER ( _cum, [Value] = INT ( _m ) ), [@c] )
+			VAR _x60 = FORMAT ( _x0 + 60 * _sx, "0.0" )
+			VAR _xmd = FORMAT ( _x0 + MIN ( _m, _xm ) * _sx, "0.0" )
+			VAR _y60 = FORMAT ( _y1 - _c60 * _sy, "0.0" )
+			VAR _ymd = FORMAT ( _y1 - _cm * _sy, "0.0" )
+			VAR _grid = CONCATENATEX ( { 0, 0.5, 1 },
+			    VAR _gy = FORMAT ( _y1 - [Value] * _sy, "0.0" )
+			    RETURN "<line x1='" & _x0 & "' x2='" & _x1 & "' y1='" & _gy & "' y2='" & _gy & "' stroke='" & IF ( [Value] = 0, "%23DDE3EC", "%23EEF1F5" ) & "'/>"
+			        & "<text x='" & ( _x0 - 8 ) & "' y='" & FORMAT ( _y1 - [Value] * _sy + 4, "0.0" ) & "' font-size='12' fill='%235D6B85' text-anchor='end'>" & FORMAT ( [Value] * 100, "0" ) & "%25</text>", "" )
+			VAR _xl = CONCATENATEX ( GENERATESERIES ( 0, _xm, 30 ),
+			    "<text x='" & FORMAT ( _x0 + [Value] * _sx, "0.0" ) & "' y='" & ( _y1 + 18 ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & [Value] & " d</text>", "" )
+			VAR _w150 = [Within 60 Days 150+ %]
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='680' height='254' viewBox='0 0 680 254' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( [Curve Title], "%", "%25" ) & "</text>"
+			    & "<text x='20' y='50' font-size='14' fill='%237A869C'>Share of replies received, by days since in-home (first reply per letter)</text>"
+			    & IF ( _n = 0, "<text x='20' y='110' font-size='13' fill='%237A869C'>No replies in this selection</text>",
+			        "<rect x='" & _x0 & "' y='" & _y0 & "' width='" & FORMAT ( 60 * _sx, "0.0" ) & "' height='" & _sy & "' fill='%232563A6' fill-opacity='0.06'/>"
+			        & _grid & _xl
+			        & "<text x='" & FORMAT ( _x0 + 60 * _sx - 6, "0.0" ) & "' y='" & ( _y1 - 8 ) & "' font-size='12' fill='%235D6B85' text-anchor='end'>Judging window: first 60 days</text>"
+			        & "<line x1='" & _x60 & "' x2='" & _x60 & "' y1='" & _y60 & "' y2='" & _y1 & "' stroke='%2314A098' stroke-width='1.2' stroke-dasharray='3 3'/>"
+			        & IF ( NOT ISBLANK ( _m ), "<line x1='" & _xmd & "' x2='" & _xmd & "' y1='" & _ymd & "' y2='" & _y1 & "' stroke='%232563A6' stroke-width='1.2' stroke-dasharray='3 3'/>" )
+			        & "<path d='" & _path & "' fill='none' stroke='%232563A6' stroke-width='2.5' stroke-linejoin='round'/>"
+			        & IF ( NOT ISBLANK ( _m ), "<circle cx='" & _xmd & "' cy='" & _ymd & "' r='5.5' fill='%232563A6' stroke='white' stroke-width='1.5'/>"
+			            & "<text x='" & FORMAT ( _x0 + MIN ( _m, _xm ) * _sx + 9, "0.0" ) & "' y='" & FORMAT ( _y1 - _cm * _sy + 18, "0.0" ) & "' font-size='13' font-weight='600' fill='%232563A6'>" & FORMAT ( _m, "0" ) & ( " days " & UNICHAR ( 183 ) & " median</text>" ) )
+			        & "<circle cx='" & _x60 & "' cy='" & _y60 & "' r='5.5' fill='%2314A098' stroke='white' stroke-width='1.5'/>"
+			        & "<text x='" & FORMAT ( _x0 + 60 * _sx + 9, "0.0" ) & "' y='" & FORMAT ( _y1 - _c60 * _sy + 18, "0.0" ) & ( "' font-size='13' font-weight='600' fill='%2314A098'>60 days " & UNICHAR ( 183 ) & " " ) & FORMAT ( _c60 * 100, "0" ) & "%25</text>" )
+			    & IF ( NOT ISBLANK ( _w150 ), "<text x='20' y='244' font-size='12' fill='%237A869C'>Recent drops can't have late replies yet; on drops 150+ days old, " & FORMAT ( _w150 * 100, "0" ) & "%25 arrive within 60 days.</text>" )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: fe103d5c-12ae-560b-9c96-618721252ef7
+		dataCategory: ImageUrl
+
+	/// When replies arrive card (330 x 254): contacts by type, top type blue.
+	measure 'SVG WA Contacts' =
+			VAR _t0 = ADDCOLUMNS ( { "Voicemail", "Received", "Missed", "Text" }, "@r", VAR _v = [Value] RETURN CALCULATE ( [Replies] + 0, 'Fact_response'[event_type] = _v ),
+			    "@lab", SWITCH ( [Value], "Received", "Received call", "Missed", "Missed call", [Value] ) )
+			VAR _t = ADDCOLUMNS ( _t0, "@i", VAR _r = [@r] VAR _k = [Value] RETURN COUNTROWS ( FILTER ( _t0, [@r] > _r || ( [@r] = _r && [Value] < _k ) ) ) )
+			VAR _max = MAX ( MAXX ( _t, [@r] ), 1 )
+			VAR _title = [Contacts Title]
+			VAR _cut = IF ( LEN ( _title ) <= 32, 0, MAXX ( FILTER ( GENERATESERIES ( 1, 33 ), MID ( _title, [Value], 1 ) = " " ), [Value] ) )
+			VAR _two = _cut > 0
+			VAR _sy = IF ( _two, 70, 50 )
+			VAR _r0 = _sy + 36
+			VAR _rows = CONCATENATEX ( _t,
+			    VAR _cy = _r0 + 36 * [@i]
+			    VAR _w = [@r] / _max * 150
+			    RETURN "<text x='20' y='" & ( _cy + 5 ) & "' font-size='13.5' fill='%2316233F'>" & [@lab] & "</text>"
+			        & "<rect x='124' y='" & ( _cy - 10 ) & "' width='" & FORMAT ( MAX ( _w, 2 ), "0.0" ) & "' height='20' rx='3' fill='" & IF ( [@i] = 0, "%232563A6", "%23B9C7DD" ) & "'/>"
+			        & "<text x='" & FORMAT ( 124 + MAX ( _w, 2 ) + 7, "0.0" ) & "' y='" & ( _cy + 5 ) & "' font-size='13' font-weight='600' fill='%2316233F'>" & FORMAT ( [@r], "#,0" ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='330' height='254' viewBox='0 0 330 254' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>" & IF ( _two, LEFT ( _title, _cut - 1 ), _title ) & "</text>"
+			    & IF ( _two, "<text x='20' y='50' font-size='17' font-weight='600' fill='%2316233F'>" & MID ( _title, _cut + 1, 200 ) & "</text>" )
+			    & "<text x='20' y='" & _sy & "' font-size='14' fill='%237A869C'>Contacts by type; a reply can have several</text>"
+			    & IF ( MAXX ( _t, [@r] ) = 0, "<text x='20' y='" & ( _r0 + 5 ) & "' font-size='13' fill='%237A869C'>No contacts in this selection</text>", _rows )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 475d2b27-4224-5a4d-b284-906738daadbd
+		dataCategory: ImageUrl
+
+	/// When replies arrive card (1024 x 242): replies by first-reply day, blue up to 60 days, blue-grey after; peak labelled.
+	measure 'SVG WA Days' =
+			VAR _f = CALCULATETABLE ( ADDCOLUMNS ( VALUES ( 'Fact_response'[mailing_id] ), "@d", CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) ), 'Fact_response'[is_spam] = FALSE (), REMOVEFILTERS ( 'Dim_date' ), TREATAS ( VALUES ( 'Fact_mailing'[mailing_id] ), 'Fact_response'[mailing_id] ) )
+			VAR _xm = 150
+			VAR _x0 = 40
+			VAR _x1 = 1000
+			VAR _yb = 206
+			VAR _yt = 84
+			VAR _slot = ( _x1 - _x0 ) / ( _xm + 1 )
+			VAR _bw = _slot * 0.72
+			VAR _h = ADDCOLUMNS ( GENERATESERIES ( 0, _xm, 1 ), "@n", VAR _d = [Value] RETURN COUNTROWS ( FILTER ( _f, IF ( _d = _xm, [@d] >= _d, IF ( _d = 0, [@d] <= 0, [@d] = _d ) ) ) ) + 0 )
+			VAR _max = MAX ( MAXX ( _h, [@n] ), 1 )
+			VAR _sy = ( _yb - _yt ) / _max
+			VAR _bars = CONCATENATEX ( FILTER ( _h, [@n] > 0 ),
+			    "<rect x='" & FORMAT ( _x0 + _slot * [Value] + ( _slot - _bw ) / 2, "0.00" ) & "' y='" & FORMAT ( _yb - [@n] * _sy, "0.0" ) & "' width='" & FORMAT ( _bw, "0.00" ) & "' height='" & FORMAT ( [@n] * _sy, "0.0" )
+			        & "' fill='" & IF ( [Value] <= 60, "%232563A6", "%23B9C7DD" ) & "'/>", "" )
+			VAR _pk = TOPN ( 1, _h, [@n], DESC, [Value], ASC )
+			VAR _pkx = FORMAT ( _x0 + _slot * ( MAXX ( _pk, [Value] ) + 0.5 ), "0.0" )
+			VAR _xl = CONCATENATEX ( GENERATESERIES ( 0, _xm, 30 ),
+			    "<text x='" & FORMAT ( _x0 + _slot * ( [Value] + 0.5 ), "0.0" ) & "' y='" & ( _yb + 18 ) & "' font-size='12' fill='%235D6B85' text-anchor='middle'>" & [Value] & IF ( [Value] = _xm, "+ d", " d" ) & "</text>", "" )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='242' viewBox='0 0 1024 242' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='30' font-size='17' font-weight='600' fill='%2316233F'>" & [Days Title] & "</text>"
+			    & "<text x='20' y='50' font-size='14' fill='%237A869C'>Replies by days since in-home (first reply per letter)</text>"
+			    & "<rect x='802' y='20' width='11' height='11' rx='2' fill='%232563A6'/><text x='819' y='30' font-size='12.5' fill='%235D6B85'>First 60 days</text>"
+			    & "<rect x='914' y='20' width='11' height='11' rx='2' fill='%23B9C7DD'/><text x='931' y='30' font-size='12.5' fill='%235D6B85'>After 60 days</text>"
+			    & IF ( COUNTROWS ( _f ) = 0, "<text x='20' y='110' font-size='13' fill='%237A869C'>No replies in this selection</text>",
+			        "<line x1='" & _x0 & "' x2='" & _x1 & "' y1='" & _yb & "' y2='" & _yb & "' stroke='%23DDE3EC'/>" & _bars & _xl
+			        & "<text x='" & _pkx & "' y='" & FORMAT ( _yb - _max * _sy - 6, "0.0" ) & "' font-size='12' font-weight='600' fill='%2316233F' text-anchor='middle'>" & _max & "</text>" )
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 9d6588f9-e105-5cc4-a98b-3cea8f82490f
+		dataCategory: ImageUrl
+
+	/// Data notes: letters with no property type recorded (ignores slicers).
+	measure 'DN No Property Letters' = CALCULATE ( [Letters], REMOVEFILTERS (), 'Dim_property'[Property Group] = "Not recorded" )
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 2afdbec0-fe74-5f3c-a7b6-5ff74a13b151
+
+	/// Data notes: share of letters with no property type (ignores slicers).
+	measure 'DN No Property Share' = DIVIDE ( [DN No Property Letters], CALCULATE ( [Letters], REMOVEFILTERS () ) )
+		formatString: 0%
+		displayFolder: Redesign
+		lineageTag: a8a58e17-0510-57a0-936b-96756022661b
+
+	/// Data notes: letters in drops with no in-home date (ignores slicers).
+	measure 'DN No In-home Letters' = CALCULATE ( [Letters], REMOVEFILTERS (), ISBLANK ( 'Dim_drop'[inhome_50] ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 68911f34-5cd3-5e92-9d8b-e72aa8521046
+
+	/// Data notes: drops (with letters) that have no in-home date.
+	measure 'DN No In-home Drops' = CALCULATE ( [Drops], REMOVEFILTERS (), ISBLANK ( 'Dim_drop'[inhome_50] ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: c79ee869-dba1-53e8-90f8-fae87e48d755
+
+	/// Data notes: drops that recorded more deliveries than pieces mailed.
+	measure 'DN Faulty Delivery Drops' = COUNTROWS ( FILTER ( ALL ( 'Dim_drop' ), 'Dim_drop'[delivered] > 'Dim_drop'[piece_count] ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: d461a218-378b-5e9f-9011-5aeee7dcb508
+
+	/// Data notes: letters in drops that recorded more deliveries than pieces mailed.
+	measure 'DN Faulty Delivery Letters' = CALCULATE ( [Letters], REMOVEFILTERS (), FILTER ( ALL ( 'Dim_drop' ), 'Dim_drop'[delivered] > 'Dim_drop'[piece_count] ) ) + 0
+		formatString: #,0
+		displayFolder: Redesign
+		lineageTag: 0f3a11b8-2f94-5ff3-89fc-1e63783e539a
+
+	/// Data notes card (332 x 612): definitions.
+	measure 'SVG DN Definitions' =
+			"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='612' viewBox='0 0 332 612' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='32' font-size='17' font-weight='600' fill='%2316233F'>Definitions</text>"
+			    & "<text x='20' y='52' font-size='14' fill='%237A869C'>How every number in this report is counted</text>"
+			    & "<text x='20' y='82' font-size='13.5' font-weight='600' fill='%2316233F'>Response rate</text>"
+			    & "<text x='20' y='99' font-size='12.5' fill='%235D6B85'>" & ( "Replies " & UNICHAR ( 247 ) & " letters matured, adjusted for how long" ) & "</text>"
+			    & "<text x='20' y='115' font-size='12.5' fill='%235D6B85'>" & "each letter has been in market. Spam excluded. One" & "</text>"
+			    & "<text x='20' y='131' font-size='12.5' fill='%235D6B85'>" & "rate everywhere." & "</text>"
+			    & "<text x='20' y='156' font-size='13.5' font-weight='600' fill='%2316233F'>Mature</text>"
+			    & "<text x='20' y='173' font-size='12.5' fill='%235D6B85'>" & "60 or more days since the in-home date." & "</text>"
+			    & "<text x='20' y='198' font-size='13.5' font-weight='600' fill='%2316233F'>In market</text>"
+			    & "<text x='20' y='215' font-size='12.5' fill='%235D6B85'>" & "Under 60 days since the in-home date; still collecting" & "</text>"
+			    & "<text x='20' y='231' font-size='12.5' fill='%235D6B85'>" & "replies." & "</text>"
+			    & "<text x='20' y='256' font-size='13.5' font-weight='600' fill='%2316233F'>Expected replies</text>"
+			    & "<text x='20' y='273' font-size='12.5' fill='%235D6B85'>" & ( "Letters in market " & UNICHAR ( 215 ) & " the mature rate, adjusted for" ) & "</text>"
+			    & "<text x='20' y='289' font-size='12.5' fill='%235D6B85'>" & "days in market." & "</text>"
+			    & "<text x='20' y='314' font-size='13.5' font-weight='600' fill='%2316233F'>95%25 range</text>"
+			    & "<text x='20' y='331' font-size='12.5' fill='%235D6B85'>" & "Wilson interval. Where two ranges overlap, the" & "</text>"
+			    & "<text x='20' y='347' font-size='12.5' fill='%235D6B85'>" & "difference isn't established." & "</text>"
+			    & "<text x='20' y='372' font-size='13.5' font-weight='600' fill='%2316233F'>Too few to judge</text>"
+			    & "<text x='20' y='389' font-size='12.5' fill='%235D6B85'>" & "Fewer than 10 replies. Shown hollow and grey." & "</text>"
+			    & "<text x='20' y='414' font-size='13.5' font-weight='600' fill='%2316233F'>Below expected</text>"
+			    & "<text x='20' y='431' font-size='12.5' fill='%235D6B85'>" & "Fewer replies than a 5%25 chance allows, once at least" & "</text>"
+			    & "<text x='20' y='447' font-size='12.5' fill='%235D6B85'>" & "3 replies are expected." & "</text>"
+			    & "<text x='20' y='472' font-size='13.5' font-weight='600' fill='%2316233F'>Low delivery</text>"
+			    & "<text x='20' y='489' font-size='12.5' fill='%235D6B85'>" & "Under 80%25 of a drop's letters delivered." & "</text>"
+			    & "<text x='20' y='514' font-size='13.5' font-weight='600' fill='%2316233F'>Late reply</text>"
+			    & "<text x='20' y='531' font-size='12.5' fill='%235D6B85'>" & "First reply more than 60 days after the in-home date." & "</text>"
+			    & "<text x='20' y='556' font-size='13.5' font-weight='600' fill='%2316233F'>Connected contact</text>"
+			    & "<text x='20' y='573' font-size='12.5' fill='%235D6B85'>" & "Any reply other than a missed call." & "</text>"
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: aa19ad38-f204-5509-baaf-08a2238dcf3a
+		dataCategory: ImageUrl
+
+	/// Data notes card (332 x 612): freshness, coverage and how replies were matched (ignores slicers).
+	measure 'SVG DN Freshness' =
+			VAR _lr = CALCULATE ( [Latest Reply Date], REMOVEFILTERS () )
+			VAR _ld = CALCULATE ( [Latest Drop Date], REMOVEFILTERS () )
+			VAR _days = INT ( [As-of Date] - CALCULATE ( [Latest Reply Date], REMOVEFILTERS () ) )
+			VAR _stale = _days > 14
+			VAR _m0 = ADDCOLUMNS ( { ( "phone", "Phone number" ), ( "vm_address", "Voicemail: address" ), ( "vm_caller_phone", "Voicemail: caller phone" ), ( "vm_caller_name", "Voicemail: caller name" ), ( "vm_callback_phone", "Voicemail: callback no." ) }, "@r", VAR _k = [Value1] RETURN CALCULATE ( [Replies] + 0, REMOVEFILTERS (), 'Fact_response'[match_method] = _k ) )
+			VAR _m = ADDCOLUMNS ( _m0, "@i", VAR _r = [@r] VAR _k = [Value1] RETURN COUNTROWS ( FILTER ( _m0, [@r] > _r || ( [@r] = _r && [Value1] < _k ) ) ) + 0 )
+			VAR _max = MAX ( MAXX ( _m, [@r] ), 1 )
+			VAR _bars = CONCATENATEX ( _m,
+			    VAR _cy = 335.0 + 30 * [@i]
+			    VAR _w = [@r] / _max * 104
+			    RETURN "<text x='20' y='" & ( _cy + 4.5 ) & "' font-size='12.5' fill='%2316233F'>" & [Value2] & "</text>"
+			        & "<rect x='172' y='" & ( _cy - 9 ) & "' width='" & FORMAT ( MAX ( _w, 2 ), "0.0" ) & "' height='18' rx='3' fill='" & IF ( [@i] = 0, "%232563A6", "%23B9C7DD" ) & "'/>"
+			        & "<text x='" & FORMAT ( 172 + MAX ( _w, 2 ) + 6, "0.0" ) & "' y='" & ( _cy + 4.5 ) & "' font-size='12.5' font-weight='600' fill='%2316233F'>" & FORMAT ( [@r], "#,0" ) & "</text>",
+			    "", [@i], ASC )
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='612' viewBox='0 0 332 612' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='32' font-size='17' font-weight='600' fill='%2316233F'>Data freshness</text>"
+			    & "<text x='20' y='52' font-size='14' fill='%237A869C'>What's loaded, and what isn't yet</text>"
+			    & "<line x1='20' x2='312' y1='66' y2='66' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='83.5' r='4.5' fill='" & IF ( _stale, "%23F2A93B", "%23B9C7DD" ) & "'/>"
+			    & "<text x='40' y='88' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Data is " & SUBSTITUTE ( FORMAT ( _days, "#,0" ), "%", "%25" ) & SUBSTITUTE ( IF ( _days = 1, " day", " days" ), "%", "%25" ) & " old" & "</text>"
+			    & "<text x='40' y='106' font-size='12.5' fill='%235D6B85'>" & "Latest drop " & SUBSTITUTE ( FORMAT ( _ld, "d mmm yyyy" ), "%", "%25" ) & ( " " & UNICHAR ( 183 ) & " latest reply " ) & SUBSTITUTE ( FORMAT ( _lr, "d mmm yyyy" ), "%", "%25" ) & "</text>"
+			    & IF ( _stale,
+			    "<line x1='20' x2='312' y1='118' y2='118' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='135.5' r='4.5' fill='" & "%23F2A93B" & "'/>"
+			    & "<text x='40' y='140' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Newer batches not loaded" & "</text>"
+			    & "<text x='40' y='158' font-size='12.5' fill='%235D6B85'>" & "Drops after " & SUBSTITUTE ( FORMAT ( _ld, "d mmm" ), "%", "%25" ) & " and their replies are missing;" & "</text>"
+			    & "<text x='40' y='174.5' font-size='12.5' fill='%235D6B85'>" & "recent months look quieter than they are." & "</text>",
+			    "<line x1='20' x2='312' y1='118' y2='118' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='135.5' r='4.5' fill='" & "%23B9C7DD" & "'/>"
+			    & "<text x='40' y='140' font-size='13.5' font-weight='600' fill='%2316233F'>" & "All batches loaded" & "</text>"
+			    & "<text x='40' y='158' font-size='12.5' fill='%235D6B85'>" & "Drops and replies are loaded up to " & SUBSTITUTE ( FORMAT ( _lr, "d mmm yyyy" ), "%", "%25" ) & "." & "</text>" )
+			    & "<line x1='20' x2='312' y1='186.5' y2='186.5' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='204' r='4.5' fill='" & "%232563A6" & "'/>"
+			    & "<text x='40' y='208.5' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Coverage" & "</text>"
+			    & "<text x='40' y='226.5' font-size='12.5' fill='%235D6B85'>" & SUBSTITUTE ( FORMAT ( CALCULATE ( [Drops], REMOVEFILTERS () ), "#,0" ), "%", "%25" ) & ( " drops " & UNICHAR ( 183 ) & " " ) & SUBSTITUTE ( FORMAT ( CALCULATE ( [Letters], REMOVEFILTERS () ), "#,0" ), "%", "%25" ) & ( " letters " & UNICHAR ( 183 ) & " " ) & SUBSTITUTE ( FORMAT ( CALCULATE ( [Properties Number], REMOVEFILTERS () ), "#,0" ), "%", "%25" ) & ( " properties " & UNICHAR ( 183 ) & " " ) & SUBSTITUTE ( FORMAT ( CALCULATE ( [Replies], REMOVEFILTERS () ), "#,0" ), "%", "%25" ) & "</text>"
+			    & "<text x='40' y='243' font-size='12.5' fill='%235D6B85'>" & "replies" & "</text>"
+			    & "<line x1='20' x2='312' y1='255' y2='255' stroke='%23EEF1F5'/>"
+			    & "<text x='20' y='285' font-size='15' font-weight='600' fill='%2316233F'>How replies were matched to a letter</text>"
+			    & "<text x='20' y='304' font-size='12.5' fill='%237A869C'>One reply can match a letter more than one way</text>"
+			    & _bars
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 14d4dc63-a1d9-5728-a477-1f11fe64690c
+		dataCategory: ImageUrl
+
+	/// Data notes card (332 x 612): known gaps, numbers measure-driven (ignores slicers).
+	measure 'SVG DN Gaps' =
+			VAR _ps = [DN No Property Share]
+			RETURN "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='332' height='612' viewBox='0 0 332 612' font-family='Segoe UI, sans-serif'>"
+			    & "<text x='20' y='32' font-size='17' font-weight='600' fill='%2316233F'>Known gaps</text>"
+			    & "<text x='20' y='52' font-size='14' fill='%237A869C'>Read the report with these in mind</text>"
+			    & "<line x1='20' x2='312' y1='66' y2='66' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='83.5' r='4.5' fill='" & "%23E4605E" & "'/>"
+			    & "<text x='40' y='88' font-size='13.5' font-weight='600' fill='%2316233F'>" & "No property type on " & SUBSTITUTE ( SWITCH ( TRUE (), _ps >= 0.62 && _ps <= 0.71, "two-thirds", _ps >= 0.45 && _ps <= 0.55, "half", _ps >= 0.3 && _ps <= 0.36, "a third", FORMAT ( _ps, "0%" ) ), "%", "%25" ) & " of letters" & "</text>"
+			    & "<text x='40' y='106' font-size='12.5' fill='%235D6B85'>" & SUBSTITUTE ( FORMAT ( [DN No Property Letters], "#,0" ), "%", "%25" ) & " letters have none recorded. Fix at the list" & "</text>"
+			    & "<text x='40' y='122.5' font-size='12.5' fill='%235D6B85'>" & "source." & "</text>"
+			    & "<line x1='20' x2='312' y1='134.5' y2='134.5' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='152' r='4.5' fill='" & "%23F2A93B" & "'/>"
+			    & "<text x='40' y='156.5' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Offer formula is mixed with timing" & "</text>"
+			    & "<text x='40' y='174.5' font-size='12.5' fill='%235D6B85'>" & "Each formula ran in a different period, so formula" & "</text>"
+			    & "<text x='40' y='191' font-size='12.5' fill='%235D6B85'>" & "and season can't be separated." & "</text>"
+			    & "<line x1='20' x2='312' y1='203' y2='203' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='220.5' r='4.5' fill='" & "%23F2A93B" & "'/>"
+			    & "<text x='40' y='225' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Some mailings have no in-home date" & "</text>"
+			    & "<text x='40' y='243' font-size='12.5' fill='%235D6B85'>" & SUBSTITUTE ( FORMAT ( [DN No In-home Letters], "#,0" ), "%", "%25" ) & " letters in " & SUBSTITUTE ( FORMAT ( [DN No In-home Drops], "#,0" ), "%", "%25" ) & SUBSTITUTE ( IF ( [DN No In-home Drops] = 1, " drop", " drops" ), "%", "%25" ) & ". They count in totals but not" & "</text>"
+			    & "<text x='40' y='259.5' font-size='12.5' fill='%235D6B85'>" & "in timing or maturity." & "</text>"
+			    & "<line x1='20' x2='312' y1='271.5' y2='271.5' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='289' r='4.5' fill='" & "%23F2A93B" & "'/>"
+			    & "<text x='40' y='293.5' font-size='13.5' font-weight='600' fill='%2316233F'>" & SUBSTITUTE ( FORMAT ( [DN Faulty Delivery Drops], "#,0" ), "%", "%25" ) & " drops recorded more deliveries than" & "</text>"
+			    & "<text x='40' y='310.5' font-size='13.5' font-weight='600' fill='%2316233F'>" & "letters mailed" & "</text>"
+			    & "<text x='40' y='328.5' font-size='12.5' fill='%235D6B85'>" & SUBSTITUTE ( FORMAT ( [DN Faulty Delivery Letters], "#,0" ), "%", "%25" ) & " letters; their delivery rates read over 100%25." & "</text>"
+			    & "<text x='40' y='345' font-size='12.5' fill='%235D6B85'>" & "With the drop" & SUBSTITUTE ( IF ( [DN No In-home Drops] = 1, "", "s" ), "%", "%25" ) & " above, " & SUBSTITUTE ( FORMAT ( [DN Faulty Delivery Drops] + [DN No In-home Drops], "#,0" ), "%", "%25" ) & " drops need a data" & "</text>"
+			    & "<text x='40' y='361.5' font-size='12.5' fill='%235D6B85'>" & "check. This also lifts the overall delivery rate" & "</text>"
+			    & "<text x='40' y='378' font-size='12.5' fill='%235D6B85'>" & "(" & SUBSTITUTE ( FORMAT ( CALCULATE ( [Delivery Rate], REMOVEFILTERS () ), "0.0%" ), "%", "%25" ) & ") slightly." & "</text>"
+			    & "<line x1='20' x2='312' y1='390' y2='390' stroke='%23EEF1F5'/>"
+			    & "<circle cx='26' cy='407.5' r='4.5' fill='" & "%23B9C7DD" & "'/>"
+			    & "<text x='40' y='412' font-size='13.5' font-weight='600' fill='%2316233F'>" & "Patterns are associations, not proof" & "</text>"
+			    & "<text x='40' y='430' font-size='12.5' fill='%235D6B85'>" & "No randomized tests were run; groups differ in" & "</text>"
+			    & "<text x='40' y='446.5' font-size='12.5' fill='%235D6B85'>" & "more than one way." & "</text>"
+			    & "</svg>"
+		displayFolder: Redesign
+		lineageTag: 75815e31-2a0e-5bf1-bfc5-1212dc43b7b2
+		dataCategory: ImageUrl
+
+	/// The report's as-of date (Report Settings). Freshness is measured from this date.
+	measure 'As-of Date' = MAX ( 'Report Settings'[as_of_date] )
+		formatString: d mmm yyyy
+		displayFolder: Redesign
+		lineageTag: 345716ad-9908-40ca-a65d-b5507bb3a07c
+
+	partition 'Dax Measures' = m
+		mode: import
+		source =
+				let
+				  Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Removed Columns" = Table.RemoveColumns(Source,{"Column1"})
+				in
+				  #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+

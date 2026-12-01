@@ -1,0 +1,73 @@
+table Dim_mail_flags
+	lineageTag: 2f839b98-a79a-4d7e-969a-57a458c920d3
+
+	column flags_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 3b475391-63ca-4ae8-857e-4768919b3884
+		summarizeBy: none
+		sourceColumn: flags_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column source
+		dataType: string
+		lineageTag: 5ac5229b-6bb9-41b4-b3e7-1f71e9f84b54
+		summarizeBy: none
+		sourceColumn: source
+
+		annotation SummarizationSetBy = Automatic
+
+	column value_source
+		dataType: string
+		lineageTag: f5d188ed-c9e1-4645-9de1-622cb47c9dc6
+		summarizeBy: none
+		sourceColumn: value_source
+
+		annotation SummarizationSetBy = Automatic
+
+	column loans_source
+		dataType: string
+		lineageTag: 95060a37-c9fd-4f99-a126-6bd2cb70bbca
+		summarizeBy: none
+		sourceColumn: loans_source
+
+		annotation SummarizationSetBy = Automatic
+
+	column pricing_rule
+		dataType: string
+		lineageTag: a32a3aa1-36ee-4652-b0d2-4e3b911257c3
+		summarizeBy: none
+		sourceColumn: pricing_rule
+
+		annotation SummarizationSetBy = Automatic
+
+	column mail_status
+		dataType: string
+		lineageTag: 115087f8-aa4d-4836-a61f-78eaa2b43d8c
+		summarizeBy: none
+		sourceColumn: mail_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_type_known
+		dataType: string
+		lineageTag: ac99151d-df31-4b13-ab3e-43a0b9d5e3f8
+		summarizeBy: none
+		sourceColumn: case_type_known
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_mail_flags = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_mail_flags.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"flags_key"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"flags_key", Int64.Type}, {"source", type text}, {"value_source", type text}, {"loans_source", type text}, {"pricing_rule", type text}, {"mail_status", type text}, {"case_type_known", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

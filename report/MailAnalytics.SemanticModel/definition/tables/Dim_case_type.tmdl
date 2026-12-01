@@ -1,0 +1,58 @@
+table Dim_case_type
+	lineageTag: 404a8d79-7cb8-4994-99b3-44ceb85ac546
+
+	column case_type_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 2de8ee9b-a1a4-465c-bea6-c4d7bd74622d
+		summarizeBy: none
+		sourceColumn: case_type_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_type_code
+		dataType: string
+		lineageTag: 3505cb27-89ba-4933-9965-7e2ff22f2259
+		summarizeBy: none
+		sourceColumn: case_type_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_type_label
+		dataType: string
+		lineageTag: 03510c83-93d8-4a41-ade6-92f570a3d070
+		summarizeBy: none
+		sourceColumn: case_type_label
+
+		annotation SummarizationSetBy = Automatic
+
+	column trace_method
+		dataType: string
+		lineageTag: 3db45acf-5876-400a-a0e3-98f9d9a64aaf
+		summarizeBy: none
+		sourceColumn: trace_method
+
+		annotation SummarizationSetBy = Automatic
+
+	column sort_order
+		dataType: int64
+		formatString: 0
+		lineageTag: 5d53e30e-ab65-4f3e-867d-83943f8760e4
+		summarizeBy: sum
+		sourceColumn: sort_order
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_case_type = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_case_type.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"case_type_key", "sort_order"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"case_type_key", Int64.Type}, {"case_type_code", type text}, {"case_type_label", type text}, {"trace_method", type text}, {"sort_order", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

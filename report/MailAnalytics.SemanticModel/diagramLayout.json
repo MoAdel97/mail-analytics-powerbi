@@ -1,0 +1,156 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 1077.6289833125361,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 2026.1072485596474,
+            "y": 164.16033654621515
+          },
+          "nodeIndex": "Dax Measures",
+          "nodeLineageTag": "9731269b-a186-43cf-b386-43579b3183ef",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1030.0137989441537,
+            "y": 0
+          },
+          "nodeIndex": "Dim_mail_flags",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 258.64790600000003,
+            "y": 0
+          },
+          "nodeIndex": "Dim_lead",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 0,
+            "y": 0
+          },
+          "nodeIndex": "Dim_drop",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1294.0130163473782,
+            "y": 0
+          },
+          "nodeIndex": "Dim_date",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1551.3332163242217,
+            "y": 0
+          },
+          "nodeIndex": "Dim_case_type",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 525.12105141640063,
+            "y": 0
+          },
+          "nodeIndex": "Dim_batch",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 772.30823864728825,
+            "y": 0
+          },
+          "nodeIndex": "Dim_property",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 842.10109626095425,
+            "y": 540.00195237637524
+          },
+          "nodeIndex": "Fact_mailing",
+          "size": {
+            "height": 300,
+            "width": 239.02808297234992
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 485.160740656705,
+            "y": 546.307174013082
+          },
+          "nodeIndex": "Fact_response",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2310.1072485596474,
+            "y": 371.153587006541
+          },
+          "nodeIndex": "Report Settings",
+          "nodeLineageTag": "1fc8dbea-f518-43e2-8b48-80745e8cad55",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 63.287087723234059,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

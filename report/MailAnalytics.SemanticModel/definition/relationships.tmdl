@@ -1,0 +1,57 @@
+relationship AutoDetected_4e458589-bfa1-4681-8629-279cc3a6f105
+	fromColumn: Fact_mailing.batch_key
+	toColumn: Dim_batch.batch_key
+
+relationship AutoDetected_d1068c26-58d0-4cbd-90a2-4693c4e47648
+	fromColumn: Fact_response.batch_key
+	toColumn: Dim_batch.batch_key
+
+relationship AutoDetected_9347f5b0-9801-4a37-8761-181c40c38439
+	fromColumn: Fact_mailing.case_type_key
+	toColumn: Dim_case_type.case_type_key
+
+relationship AutoDetected_7d6157f4-9da4-41f2-8a80-771b6acdf014
+	fromColumn: Fact_response.case_type_key
+	toColumn: Dim_case_type.case_type_key
+
+relationship AutoDetected_11ea6f2f-d38c-4e83-b3d5-3fa1d661b391
+	fromColumn: Fact_mailing.drop_key
+	toColumn: Dim_drop.drop_key
+
+relationship AutoDetected_5fd1874c-e7d8-40c6-b503-e2a1b6e19c9b
+	fromColumn: Fact_response.drop_key
+	toColumn: Dim_drop.drop_key
+
+relationship AutoDetected_c0ef8dd4-25ca-4d55-9132-23adefec1bd2
+	fromColumn: Fact_mailing.lead_key
+	toColumn: Dim_lead.lead_key
+
+relationship AutoDetected_aac736e6-5731-426b-a7a0-ea582dc8efed
+	fromColumn: Fact_response.lead_key
+	toColumn: Dim_lead.lead_key
+
+relationship AutoDetected_41039862-0c30-4dd5-9959-99b8c6d05509
+	fromColumn: Fact_mailing.flags_key
+	toColumn: Dim_mail_flags.flags_key
+
+relationship AutoDetected_3e80db82-3cb7-4c7c-8c92-a032234c03e4
+	fromColumn: Fact_mailing.property_key
+	toColumn: Dim_property.property_key
+
+relationship AutoDetected_a92032db-e734-4122-b926-14780e91ec53
+	fromColumn: Fact_response.property_key
+	toColumn: Dim_property.property_key
+
+relationship ac905600-84ec-7a1f-e766-1c30b7e8a733
+	fromColumn: Fact_mailing.mail_date_key
+	toColumn: Dim_date.date_key
+
+relationship 52b328a7-9732-4aa4-45d9-9754c09289e7
+	isActive: false
+	fromColumn: Fact_mailing.inhome_date_key
+	toColumn: Dim_date.date_key
+
+relationship 23b1e39c-9bb7-f2d2-c105-cc50358e4e17
+	fromColumn: Fact_response.response_date_key
+	toColumn: Dim_date.date_key
+

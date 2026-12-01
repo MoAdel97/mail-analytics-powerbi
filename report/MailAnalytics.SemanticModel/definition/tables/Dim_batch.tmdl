@@ -1,0 +1,51 @@
+table Dim_batch
+	lineageTag: 96dca08f-819c-467b-a10f-fc4905ffe022
+
+	column batch_key
+		dataType: int64
+		formatString: 0
+		lineageTag: e8843de0-869f-429a-bda1-6d766dff8add
+		summarizeBy: none
+		sourceColumn: batch_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column batch_no
+		dataType: string
+		lineageTag: 2b461287-d31f-41b4-9dbe-c9a2c841f074
+		summarizeBy: none
+		sourceColumn: batch_no
+		sortByColumn: batch_int
+
+		annotation SummarizationSetBy = Automatic
+
+	column batch_int
+		dataType: int64
+		formatString: 0
+		lineageTag: 64326595-ed5e-48fe-8f18-0ff35a3a45cd
+		summarizeBy: sum
+		sourceColumn: batch_int
+
+		annotation SummarizationSetBy = Automatic
+
+	column pricing_era
+		dataType: string
+		lineageTag: 2a92451e-e7c5-4beb-97f6-1a8b49c803c4
+		summarizeBy: none
+		sourceColumn: pricing_era
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_batch = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_batch.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"batch_key", "batch_int"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"batch_key", Int64.Type}, {"batch_no", type text}, {"batch_int", Int64.Type}, {"pricing_era", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

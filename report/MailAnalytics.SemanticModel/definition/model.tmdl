@@ -1,0 +1,29 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Dim_batch","Dim_case_type","Dim_date","Dim_drop","Dim_lead","Dim_mail_flags","Dim_property","Fact_mailing","Fact_response","Dax Measures","DataFolder","AsOfDate","Report Settings"]
+
+annotation PBI_ProTooling = ["DaxQueryView_Desktop","DevMode","MCP-PBIModeling"]
+
+ref table Dim_batch
+ref table Dim_case_type
+ref table Dim_date
+ref table Dim_drop
+ref table Dim_lead
+ref table Dim_mail_flags
+ref table Dim_property
+ref table Fact_mailing
+ref table Fact_response
+ref table 'Dax Measures'
+ref table 'Report Settings'
+
+ref cultureInfo en-US
+

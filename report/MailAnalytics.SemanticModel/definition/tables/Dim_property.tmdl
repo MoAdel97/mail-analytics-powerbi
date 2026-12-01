@@ -1,0 +1,115 @@
+table Dim_property
+	lineageTag: afc281bd-fd2e-4f91-84dc-d5ecfa9917fa
+
+	column property_key
+		dataType: int64
+		formatString: 0
+		lineageTag: c34b8448-ef4a-4b53-9a02-c26ff4024e21
+		summarizeBy: none
+		sourceColumn: property_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column property_id
+		dataType: string
+		lineageTag: 620d0019-3e18-4cd4-9770-a01bcbb1109a
+		summarizeBy: none
+		sourceColumn: property_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column address
+		dataType: string
+		lineageTag: 30a89c72-7224-49fb-ab95-cf4534811c6e
+		summarizeBy: none
+		sourceColumn: address
+
+		annotation SummarizationSetBy = Automatic
+
+	column city
+		dataType: string
+		lineageTag: b1074dec-7341-41ca-a118-c7fc8a011150
+		summarizeBy: none
+		sourceColumn: city
+
+		annotation SummarizationSetBy = Automatic
+
+	column state
+		dataType: string
+		lineageTag: 89ed3eef-63b2-41df-8de3-b990dc645790
+		summarizeBy: none
+		sourceColumn: state
+
+		annotation SummarizationSetBy = Automatic
+
+	column zip
+		dataType: string
+		lineageTag: 2fda0361-0b45-42dd-abbc-26d67724b217
+		summarizeBy: none
+		sourceColumn: zip
+
+		annotation SummarizationSetBy = Automatic
+
+	column county
+		dataType: string
+		lineageTag: ec9e79e5-ef5d-4d6f-8b5f-d2ce495b6877
+		summarizeBy: none
+		sourceColumn: county
+
+		annotation SummarizationSetBy = Automatic
+
+	column property_type
+		dataType: string
+		lineageTag: afbdcb54-d4fa-4b38-8a75-24ed9ea19913
+		summarizeBy: none
+		sourceColumn: property_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_type_count
+		dataType: int64
+		formatString: 0
+		lineageTag: e9c1a1a0-f69a-47ff-9974-2c4d55833f5d
+		summarizeBy: sum
+		sourceColumn: case_type_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_type_combo
+		dataType: string
+		lineageTag: 409d7da7-a5d5-4918-aaeb-a954d0d3afe6
+		summarizeBy: none
+		sourceColumn: case_type_combo
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Property Group' = VAR t = TRIM ( 'Dim_property'[property_type] ) RETURN SWITCH ( TRUE (), t = "" || t = "Unknown" || t = "Uncategorized", "Not recorded", CONTAINSSTRING ( t, "mobile" ) || CONTAINSSTRING ( t, "manufactured" ), "Mobile / manufactured", CONTAINSSTRING ( t, "condo" ) || CONTAINSSTRING ( t, "townhouse" ) || CONTAINSSTRING ( t, "row house" ) || CONTAINSSTRING ( t, "cooperative" ) || CONTAINSSTRING ( t, "landominium" ) || CONTAINSSTRING ( t, "zero lot" ) || CONTAINSSTRING ( t, "patio" ), "Condo / townhouse", CONTAINSSTRING ( t, "duplex" ) || CONTAINSSTRING ( t, "triplex" ) || CONTAINSSTRING ( t, "quadruplex" ) || CONTAINSSTRING ( t, "multi" ) || CONTAINSSTRING ( t, "apartment" ) || CONTAINSSTRING ( t, "income" ), "Land, multi-family, other", CONTAINSSTRING ( t, "land" ) || CONTAINSSTRING ( t, "vacant" ) || CONTAINSSTRING ( t, "farm" ) || CONTAINSSTRING ( t, "agricultur" ) || CONTAINSSTRING ( t, "pasture" ) || CONTAINSSTRING ( t, "orchard" ) || CONTAINSSTRING ( t, "timber" ) || CONTAINSSTRING ( t, "well site" ), "Land, multi-family, other", CONTAINSSTRING ( t, "single" ) || LEFT ( t, 11 ) = "Residential" || CONTAINSSTRING ( t, "bungalow" ) || CONTAINSSTRING ( t, "pud" ) || CONTAINSSTRING ( t, "rural residence" ) || CONTAINSSTRING ( t, "seasonal" ) || CONTAINSSTRING ( t, "misc residential" ), "Single family", "Land, multi-family, other" )
+		dataType: string
+		displayFolder: Overview groups
+		lineageTag: c9527c8c-6392-48da-9351-dfcf0228b339
+
+	column 'State Group Sort' = SWITCH ( 'Dim_property'[state], "TX", 1, "AZ", 2, "OH", 3, "MI", 4, "VA", 5, 6 )
+		dataType: int64
+		isHidden
+		displayFolder: Overview groups
+		lineageTag: 9bfd0524-7d2d-4a36-9af4-367db59ecb85
+
+	column 'State Group' = SWITCH ( 'Dim_property'[state], "TX", "Texas", "AZ", "Arizona", "OH", "Ohio", "MI", "Michigan", "VA", "Virginia", "All other states" )
+		dataType: string
+		displayFolder: Overview groups
+		lineageTag: 71c29148-9c07-4b79-acfa-506a76a771c0
+		sortByColumn: 'State Group Sort'
+
+	partition Dim_property = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_property.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Promoted, "", null, Replacer.ReplaceValue, {"property_key", "case_type_count"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"property_key", Int64.Type}, {"property_id", type text}, {"address", type text}, {"city", type text}, {"state", type text}, {"zip", type text}, {"county", type text}, {"property_type", type text}, {"case_type_count", Int64.Type}, {"case_type_combo", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+
