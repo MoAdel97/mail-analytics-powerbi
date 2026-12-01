@@ -1,4 +1,4 @@
-"""Synthetic data generator for the Mail Analytics portfolio report.
+"""Synthetic data generator for the MailAnalytics portfolio report.
 
 Every row is invented: names and addresses come from Faker, all numbers from seeded random draws.
 No real data is read or used. Patterns are built in on purpose so the report pages tell a story.

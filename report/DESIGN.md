@@ -1,4 +1,4 @@
-# Mail Analytics report: design system
+# MailAnalytics report: design system
 
 Look: a navy navigation rail, a soft blue-grey canvas, white cards, and four accent colours
 that each mean something. Colourful, but every colour has a job.
@@ -17,7 +17,7 @@ that each mean something. Colourful, but every colour has a job.
 - Every page uses the same rail, the same header position and the same KPI-row height
 
 ## Navigation rail (same on every page)
-- App name "Mail Analytics" 17 Semibold white; "Direct mail analytics" 11 #8FA0BF
+- App name "MailAnalytics" 17 Semibold white; "Direct mail analytics" 11 #8FA0BF
 - Page navigator (vertical): text 12.5 #AEB9D0; selected page white on #22345C with a
   3px #14A098 bar on the left
 - "FILTERS" label 10 #7183A6, then dropdown slicers: fill #1F2F52, border #2C3F69,
