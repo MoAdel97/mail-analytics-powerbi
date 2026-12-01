@@ -32,11 +32,11 @@ table 'Dax Measures'
 		formatString: 0.000%;-0.000%;0.000%
 		lineageTag: 2daded95-ad9b-4b02-bc5b-995dff3f1b8a
 
-	measure 'Median Days to Respond' = MEDIANX ( VALUES ( 'Fact_response'[mailing_id] ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) )
+	measure 'Median Days to Respond' = MEDIANX ( CALCULATETABLE ( VALUES ( 'Fact_response'[mailing_id] ), 'Fact_response'[is_spam] = FALSE () ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) )
 		formatString: 0
 		lineageTag: 30220f09-08d4-5ff2-98ff-85566a0989b0
 
-	measure 'Late Responses' = COUNTROWS ( FILTER ( VALUES ( 'Fact_response'[mailing_id] ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) > 60 ) )
+	measure 'Late Responses' = COUNTROWS ( FILTER ( CALCULATETABLE ( VALUES ( 'Fact_response'[mailing_id] ), 'Fact_response'[is_spam] = FALSE () ), CALCULATE ( MIN ( 'Fact_response'[days_to_respond] ), 'Fact_response'[is_spam] = FALSE () ) > 60 ) )
 		formatString: #,0
 		lineageTag: 03d67ba1-fe5e-543e-8b9f-7d7d2a99ccaa
 
